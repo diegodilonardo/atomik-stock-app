@@ -147,3 +147,17 @@ test('busca fotos en subcarpetas y prioriza la carpeta principal',async()=>{
     assert.equal(findImage({COD_ANIO:'27',COD_TEM:'1',MODC:'150323',COLORC:'05'},index,{CODIGO:'70000'}),path.join('WAKE','27115032305.jpg'));
   } finally { await fs.rm(directory,{recursive:true,force:true}); }
 });
+test('ancla ambos extremos a las celdas para acompañar filtros y filas',async()=>{
+ const ExcelJS=require('exceljs'),JSZip=require('jszip');
+ const {imagePlacement}=require('../src/services/product-images');
+ const book=new ExcelJS.Workbook(),sheet=book.addWorksheet('Fotos');
+ sheet.getColumn(2).width=15;for(let r=3;r<=5;r++)sheet.getRow(r).height=24;
+ const placement=imagePlacement(sheet,3,{width:100,height:150},3,10);
+ assert.equal(placement.editAs,'twoCell');
+ assert.equal(placement.br.nativeRow,4);
+ assert.ok(placement.br.nativeRowOff<24*96/72*9525);
+ const id=book.addImage({buffer:Buffer.from('test'),extension:'png'});sheet.addImage(id,placement);
+ const zip=await JSZip.loadAsync(await book.xlsx.writeBuffer());
+ const xml=await zip.file('xl/drawings/drawing1.xml').async('string');
+ assert.match(xml,/<xdr:twoCellAnchor editAs="twoCell">/);
+});

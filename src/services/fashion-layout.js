@@ -50,7 +50,7 @@ function applyFashionLayout(workbook, columns, counts, excludedColumns, columnOr
       for(const key of ordered)sheet.getCell(3,positions[key]).value=null;
       sheet.getCell('B3').value='Sin productos asignados';
     }
-    for(const image of sheet.getImages()) image.range.tl.nativeCol=positions.image-1;
+    for(const image of sheet.getImages()) { image.range.tl.nativeCol=positions.image-1; if(image.range.br)image.range.br.nativeCol=positions.image-1; }
     sheet.pageSetup.printArea=`${sheet.getColumn(start).letter}1:${sheet.getColumn(end).letter}${counts[category]?counts[category]+3:3}`;
     // Templates may leave blank cells styled as inputs; enforce the one editable column.
     sheet.eachRow(row=>row.eachCell(cell=>{cell.protection={locked:true};}));

@@ -10,11 +10,14 @@ function imagePlacement(sheet, rowNumber, dimensions, rowSpan = 1, padding = 4) 
   const scale = Math.min((cellWidth - padding * 2) / dimensions.width, (cellHeight - padding * 2) / dimensions.height);
   const imageWidth = dimensions.width * scale;
   const imageHeight = dimensions.height * scale;
+  let bottomRow=rowNumber-1, bottomOffset=(cellHeight+imageHeight)/2;
+  while(bottomRow<rowNumber+rowSpan-2){const height=(sheet.getRow(bottomRow+1).height||15)*96/72;if(bottomOffset<height)break;bottomOffset-=height;bottomRow++;}
   return {
     tl: { nativeCol: 1, nativeRow: rowNumber - 1,
       nativeColOff: Math.round((cellWidth - imageWidth) / 2 * 9525),
       nativeRowOff: Math.round((cellHeight - imageHeight) / 2 * 9525) },
-    ext: { width: imageWidth, height: imageHeight }, editAs: 'oneCell'
+    br: { nativeCol:1, nativeRow:bottomRow, nativeColOff:Math.round((cellWidth+imageWidth)/2*9525), nativeRowOff:Math.round(bottomOffset*9525) },
+    ext: { width: imageWidth, height: imageHeight }, editAs: 'twoCell'
   };
 }
 
