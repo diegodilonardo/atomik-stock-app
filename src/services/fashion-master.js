@@ -61,7 +61,7 @@ async function loadMaster(refresh = false, companyCode = '0') {
       let bytes = 0;
       const destination = new Writable({ write(chunk, _encoding, done) {
         bytes += chunk.length;
-        if (bytes > 30 * 1024 * 1024) return done(new Error('Archivo demasiado grande'));
+        if (bytes > 100 * 1024 * 1024) return done(Object.assign(new Error('El maestro FTP supera el límite de 100 MB.'), { status:413 }));
         chunks.push(chunk); done();
       } });
       await client.downloadTo(destination, source.path);
@@ -70,7 +70,7 @@ async function loadMaster(refresh = false, companyCode = '0') {
       cachedByCompany.set(key, result);
       return result;
     } catch (error) {
-      if (error.status === 400) throw error;
+      if (error.status === 400 || error.status === 413) throw error;
       // Never expose FTP responses, connection options or credentials to the client/log.
       throw Object.assign(new Error('No se pudo leer el maestro FTP. Revise conexión y configuración.'), { status: 502 });
     } finally { client.close(); }
