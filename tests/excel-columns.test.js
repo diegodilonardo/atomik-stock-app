@@ -27,3 +27,22 @@ test('seleccion de columnas conserva formulas, bloqueos y pedidos en todas las s
  assert.equal(normalizeRules({excelColumns:['brand','model']},true).excelColumns.length,2);
  assert.throws(()=>normalizeRules({excelColumns:['codigo']},true),/invalidas/);
 });
+test('stock se oculta por solapa sin borrar valores ni afectar las otras hojas',()=>{
+ const {applyColumns,DEFAULTS}=require('../src/services/excel-columns');
+ const book=new ExcelJS.Workbook();
+ for(const name of ['MODULOS','ACCIONADO','SUELTOS'])book.addWorksheet(name);
+ book.getWorksheet('MODULOS').getCell('N3').value=10;
+ book.getWorksheet('SUELTOS').getCell('L4').value=7;
+ const products={MODULOS:[],ACCIONADO:[],SUELTOS:[{EXCEL_IMAGE_ROW:3}]};
+ const rules=normalizeRules({excelColumns:[...DEFAULTS,'hideStockModules']},true);
+ applyColumns(book,rules.excelColumns,products);
+ assert.equal(book.getWorksheet('MODULOS').getColumn(14).hidden,true);
+ assert.equal(book.getWorksheet('ACCIONADO').getColumn(14).hidden,false);
+ assert.equal(book.getWorksheet('SUELTOS').getRow(4).hidden,false);
+ assert.equal(book.getWorksheet('MODULOS').getCell('N3').value,10);
+ applyColumns(book,[...DEFAULTS,'hideStockSingles','hideStockActioned'],products);
+ assert.equal(book.getWorksheet('MODULOS').getColumn(14).hidden,false);
+ assert.equal(book.getWorksheet('ACCIONADO').getColumn(14).hidden,true);
+ assert.equal(book.getWorksheet('SUELTOS').getRow(4).hidden,true);
+ assert.equal(book.getWorksheet('SUELTOS').getCell('L4').value,7);
+});

@@ -1,5 +1,5 @@
-const KEYS = ['image','year','model','color','curve','pairs','sex','age','discipline','wholesale','public','base','brand','license'];
-const DEFAULTS = KEYS.filter(key => !['base','brand','license'].includes(key));
+const KEYS = ['image','year','model','color','curve','pairs','sex','age','discipline','wholesale','public','base','brand','license','hideStockModules','hideStockActioned','hideStockSingles'];
+const DEFAULTS = KEYS.filter(key => !['base','brand','license','hideStockModules','hideStockActioned','hideStockSingles'].includes(key));
 function normalizeColumns(value) {
   if (!Array.isArray(value) || value.some(key => !KEYS.includes(key))) throw Object.assign(new Error('Columnas de Excel invalidas'), {status:400});
   return [...new Set(value)];
@@ -13,6 +13,9 @@ function applyColumns(book, selection, products) {
   for (const [name,map] of Object.entries(maps)) {
     const sheet=book.getWorksheet(name);
     if (!sheet) continue;
+    const stockKey={MODULOS:'hideStockModules',ACCIONADO:'hideStockActioned',SUELTOS:'hideStockSingles'}[name];
+    if(name==='SUELTOS'){for(const row of products.SUELTOS)sheet.getRow(row.EXCEL_IMAGE_ROW+1).hidden=selected.has(stockKey);}
+    else sheet.getColumn(14).hidden=selected.has(stockKey);
     for(const [key,col] of Object.entries(map)) sheet.getColumn(col).hidden=!selected.has(key);
     let col=sheet.getRow(2).cellCount+1;
     if (name !== 'SUELTOS' && ['base','brand','license'].some(key=>selected.has(key))) {

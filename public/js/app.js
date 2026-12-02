@@ -34,19 +34,22 @@ let selectedExcelColumns;
 
 const excelColumnOptions = { image:'Imagen', year:'Año', model:'Modelo', color:'Color', curve:'Curva (módulos)', pairs:'Pares por talle (módulos)', sex:'Sexo', age:'Edad', discipline:'Disciplina', wholesale:'Precio mayorista', public:'Precio público', base:'Precio base', brand:'Marca', license:'Licencia' };
 
+const stockSheetOptions={hideStockModules:'MÓDULOS',hideStockActioned:'ACCIONADO',hideStockSingles:'SUELTOS'};
 const defaultExcelColumns = Object.keys(excelColumnOptions).filter(key => !['base','brand','license'].includes(key));
 
 function renderExcelColumns() {
 
   const selected = selectedExcelColumns || defaultExcelColumns;
+  $('#excelStockSheets').innerHTML=Object.entries(stockSheetOptions).map(([key,label])=>`<label><input type="checkbox" data-stock-sheet="${key}" ${selected.includes(key)?'':'checked'}> ${label}</label>`).join('');
 
   $('#excelColumns').innerHTML = Object.entries(excelColumnOptions).map(([key,label]) => `<label><input type="checkbox" data-column="${key}" ${selected.includes(key) ? 'checked' : ''}> ${label}</label>`).join('');
 
 }
 
+$('#excelStockSheets').addEventListener('change',()=>$('#excelColumns').dispatchEvent(new Event('change')));
 $('#excelColumns').addEventListener('change', () => {
 
-  selectedExcelColumns = $$('#excelColumns input:checked').map(input => input.dataset.column);
+  selectedExcelColumns = [...$('#excelColumns input:checked').map(input => input.dataset.column),...$('#excelStockSheets input:not(:checked)').map(input=>input.dataset.stockSheet)];
 
   renderGridState();
 
