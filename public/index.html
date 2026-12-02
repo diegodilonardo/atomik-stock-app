@@ -109,8 +109,8 @@
             <label>Nombre de la grilla<input id="gridName" maxlength="150" placeholder="Ej.: Calzado con stock"></label>
           </div>
           <details class="grid-columns-section"><summary>Columnas del Excel</summary>
-            <p>Elegí los campos visibles. Elegí también en qué solapas mostrar el stock. Pedido, subtotales y talles se conservan; los códigos siguen ocultos.</p>
-            <div id="excelColumns" class="excel-columns"></div><fieldset style="margin-top:16px"><legend>Mostrar stock en el Excel</legend><div id="excelStockSheets" class="excel-columns"></div></fieldset>
+            <h4 class="excel-options-title">1. Columnas visibles</h4><p>Marcá los datos que querés mostrar en el Excel.</p>
+            <div id="excelColumns" class="excel-columns"></div><section class="excel-stock-options" aria-labelledby="excelStockTitle"><h4 id="excelStockTitle">2. Mostrar stock por solapa</h4><p>Marcado = stock visible. Sin marcar = stock oculto. La solapa se sigue exportando.</p><div id="excelStockSheets" class="excel-columns"></div><p class="excel-stock-example">Ejemplo: para mostrar stock solo en SUELTOS, dejá marcada únicamente esa opción.</p></section><p class="excel-options-save">Al terminar, presioná <strong>Guardar cambios</strong> para aplicar esta configuración a la grilla.</p>
           </details>
           <div class="grid-controls">
             <button id="updateGrid" class="primary" type="button" disabled>Guardar cambios</button>

@@ -40,7 +40,7 @@ const defaultExcelColumns = Object.keys(excelColumnOptions).filter(key => !['bas
 function renderExcelColumns() {
 
   const selected = selectedExcelColumns || defaultExcelColumns;
-  $('#excelStockSheets').innerHTML=Object.entries(stockSheetOptions).map(([key,label])=>`<label><input type="checkbox" data-stock-sheet="${key}" ${selected.includes(key)?'':'checked'}> ${label}</label>`).join('');
+  $('#excelStockSheets').innerHTML=Object.entries(stockSheetOptions).map(([key,label])=>`<label><input type="checkbox" data-stock-sheet="${key}" ${selected.includes(key)?'':'checked'}> Mostrar stock en ${label}</label>`).join('');
 
   $('#excelColumns').innerHTML = Object.entries(excelColumnOptions).map(([key,label]) => `<label><input type="checkbox" data-column="${key}" ${selected.includes(key) ? 'checked' : ''}> ${label}</label>`).join('');
 
@@ -49,7 +49,7 @@ function renderExcelColumns() {
 $('#excelStockSheets').addEventListener('change',()=>$('#excelColumns').dispatchEvent(new Event('change')));
 $('#excelColumns').addEventListener('change', () => {
 
-  selectedExcelColumns = [...$('#excelColumns input:checked').map(input => input.dataset.column),...$('#excelStockSheets input:not(:checked)').map(input=>input.dataset.stockSheet)];
+  selectedExcelColumns = [...Array.from(document.querySelectorAll('#excelColumns input:checked')).map(input => input.dataset.column),...Array.from(document.querySelectorAll('#excelStockSheets input:not(:checked)')).map(input=>input.dataset.stockSheet)];
 
   renderGridState();
 
