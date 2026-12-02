@@ -1,0 +1,86 @@
+/* Shared application theme. Keep data-density and warning semantics intact. */
+:root {
+  --navy:#172b43; --blue:#2368a5; --blue2:#195486;
+  --ice:#eef4fa; --ink:#243449; --muted:#607086;
+  --line:#dce4ed; --white:#fff; --danger:#b42318;
+  --shadow:0 12px 32px rgba(23,43,67,.10);
+  --surface-soft:#f7f9fc; --focus:rgba(35,104,165,.18);
+}
+body {
+  font-family:"Segoe UI Variable","Segoe UI",system-ui,-apple-system,Arial,sans-serif;
+  font-size:14px; line-height:1.5; background:#f3f6fa;
+  -webkit-font-smoothing:antialiased;
+}
+button,input,select,textarea { font-family:inherit; }
+h1,h2,h3,h4 { color:var(--navy); line-height:1.25; letter-spacing:-.02em; }
+.topbar h1 { font-size:28px; font-weight:750; }
+.eyebrow { font-size:11px; letter-spacing:.14em; }
+p { line-height:1.55; }
+.panel,.grid-manager,.cards article { border-color:var(--line); box-shadow:0 3px 14px rgba(23,43,67,.035); border-radius:14px; }
+.primary,.secondary,.button { border-radius:8px; font-weight:650; transition:background-color .15s,box-shadow .15s; }
+.primary { background:var(--blue); box-shadow:0 2px 4px rgba(23,43,67,.08); }
+.primary:hover { background:var(--blue2); }
+.secondary { background:var(--ice); color:#205d93; }
+.secondary:hover { background:#dfeaf5; }
+button:disabled,.button[aria-disabled=true] { opacity:.5; cursor:not-allowed; box-shadow:none; }
+:where(button,a,input,select,textarea,summary):focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
+input:not([type=checkbox]):not([type=radio]),select,textarea {
+  font-size:14px; color:var(--ink); background:white; border:1px solid var(--line);
+  border-radius:8px; padding:9px 12px; min-height:38px; max-width:100%;
+}
+input[type=checkbox],input[type=radio] { accent-color:var(--blue); width:16px; height:16px; vertical-align:middle; flex-shrink:0; }
+.stock-filters .filter-field,.stock-filters label,.fashion-filter-field>span,.fashion-shell label { color:#334963; font-weight:650; }
+.multi-picker summary { border-color:var(--line); border-radius:8px; }
+.multi-picker[open]>summary { border-color:var(--blue); background:#f4f8fc; }
+.multi-options { box-shadow:var(--shadow); }
+.multi-options label { border-radius:5px; }
+.multi-options label:hover { background:var(--ice); }
+.sidebar { background:linear-gradient(180deg,#172b43,#213b57); }
+.nav-item.active { background:#355574; box-shadow:inset 3px 0 #8fc6f2; }
+.cards article { padding:18px 20px; gap:5px; }
+.cards strong { font-size:27px; font-weight:750; letter-spacing:-.035em; font-variant-numeric:tabular-nums; }
+.cards span { font-size:12px; font-weight:600; }
+th { background:#f0f4f8; color:#486078; font-weight:700; }
+td { color:var(--ink); }
+tbody tr:hover { background:#f3f7fb; }
+.grid-manager h2 { font-size:20px; }
+.grid-section { padding:18px; border-radius:10px; }
+.grid-section>summary,.grid-columns-section>summary { font-size:15px; font-weight:650; color:var(--navy); }
+.grid-columns-section { margin-top:18px; }
+.grid-columns-section p { font-size:13px; color:var(--muted); margin:8px 0 12px; }
+.excel-options-title { margin-top:20px; font-size:14px; }
+.excel-columns { gap:8px 12px; }
+.excel-columns label { font-size:13px; padding:7px 10px; border:1px solid transparent; border-radius:7px; gap:8px; cursor:pointer; }
+.excel-columns label:hover { background:var(--ice); }
+.excel-columns label:has(input:checked) { color:#244f77; background:#edf4fb; }
+.excel-stock-options { background:var(--surface-soft); border-color:var(--line); padding:16px 18px; }
+.excel-stock-options h4 { font-size:14px; color:var(--navy); margin-bottom:10px; }
+.excel-stock-options>label { display:grid; gap:8px; font-size:13px; font-weight:600; max-width:560px; }
+.excel-stock-options select { display:block; width:100%; font-weight:400; }
+.excel-stock-options .excel-columns label { font-size:13px; background:#fff; border-color:var(--line); }
+.excel-stock-options .excel-columns label:has(input:checked) { border-color:#75a7d0; background:#eaf3fc; }
+.excel-options-save { padding:10px 12px; border-left:3px solid #75a7d0; background:var(--surface-soft); }
+.grid-manager button,.grid-manager a.button { min-height:40px; padding:9px 14px; font-size:13px; width:190px; }
+.grid-archive button { background:#fff3f1; color:var(--danger); }
+.grid-archive button:hover { background:#ffe5df; }
+.modal-card { border:1px solid var(--line); border-radius:16px; }
+.modal-card h2 { font-size:23px; }
+.user-form { background:var(--surface-soft); }
+.login-card { padding:36px; border:1px solid var(--line); border-radius:20px; }
+.login-card h1 { font-size:30px; }
+.fashion-shell { color:var(--ink); }
+.fashion-config-heading strong { font-size:14px; color:var(--navy); }
+.fashion-config-item>summary { font-weight:650; }
+.fashion-shell .sort-toggle { background:var(--ice); border-color:var(--line); font-size:13px; margin-bottom:8px; padding:10px 12px; }
+.fashion-shell button,.fashion-shell .button { font-size:13px; }
+.fashion-actions #counts button { border-radius:7px; }
+.fashion-curve-card { background:var(--surface-soft); }
+@media(max-width:680px) {
+  body { font-size:14px; }
+  .topbar h1 { font-size:24px; }
+  .grid-section,.excel-stock-options { padding:14px; }
+  .excel-stock-options .excel-columns { display:grid; grid-template-columns:1fr; }
+  .login-card { padding:28px; }
+  .grid-manager button,.grid-manager a.button { width:auto; flex:1 1 150px; }
+}
+@media(prefers-reduced-motion:reduce) { .primary,.secondary,.button { transition:none; } }

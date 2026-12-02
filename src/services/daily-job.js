@@ -48,21 +48,31 @@ async function shouldCatchUp(companyId) {
   return result.recordset[0]?.DONE_TODAY !== 1;
 }
 
-async function runCompanies(triggeredBy) {
-  const pool = await getPool();
-  const companies = await pool.request().query("SELECT ID_EMPRESA FROM dbo.EMPRESAS WHERE ACTIVE=1 AND (SOURCE_FILE IS NOT NULL OR NULLIF(STOCK_FTP_PATH,'') IS NOT NULL)");
-  for (const company of companies.recordset) {
-    try {
-      if (triggeredBy !== 'STARTUP' || await shouldCatchUp(company.ID_EMPRESA)) await runDailyJob(company.ID_EMPRESA, triggeredBy);
-    } catch (error) { logger.error({ err: error, companyId: company.ID_EMPRESA }, 'Fallo el proceso de la empresa'); }
-  }
-}
 
+let refreshing=false;
+async function runCompanies(triggeredBy) {
+  if(refreshing)return;
+  refreshing=true;
+  try{
+    const pool=await getPool();
+    const {recordset:companies}=await pool.request().query('SELECT * FROM dbo.EMPRESAS WHERE ACTIVE=1');
+    for(const company of companies){
+      if(company.SOURCE_FILE||company.STOCK_FTP_PATH){
+        try{await runDailyJob(company.ID_EMPRESA,triggeredBy);}
+        catch(error){logger.error({err:error,companyId:company.ID_EMPRESA},'Fallo la actualización automática de stock; se conserva la última importación válida');}
+      }
+      if(require('./fashion-source').fashionEnabled(company)){
+        try{await require('./fashion-master').loadMaster(true,company);}
+        catch(error){logger.error({message:error.message,companyId:company.ID_EMPRESA},'Fallo la actualización automática del maestro de moda; se conserva la última lectura válida');}
+      }
+    }
+  }finally{refreshing=false;}
+}
 function startDailyJob() {
-  cron.schedule(config.stock.cron, () => runCompanies('CRON').catch(error => logger.error({ err: error }, 'Fallo el proceso diario')),
-    { timezone: config.timezone, noOverlap: true });
-  logger.info({ cron: config.stock.cron }, 'Cron multiempresa iniciado');
-  setTimeout(() => runCompanies('STARTUP').catch(error => logger.error({ err: error }, 'Fallo la recuperacion al iniciar')), 10000).unref();
+  const schedule='*/10 * * * *';
+  cron.schedule(schedule,()=>runCompanies('CRON').catch(error=>logger.error({err:error},'Fallo actualización automática')),{timezone:config.timezone,noOverlap:true});
+  logger.info({cron:schedule},'Actualización de stock y maestros cada 10 minutos');
+  setTimeout(()=>runCompanies('STARTUP').catch(error=>logger.error({err:error},'Fallo actualización inicial')),10000).unref();
 }
 
 module.exports = { runDailyJob, startDailyJob, shouldCatchUp, withCompanyLock };

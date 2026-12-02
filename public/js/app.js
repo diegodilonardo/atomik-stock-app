@@ -1086,8 +1086,7 @@ $('#viewCompany').addEventListener('change', event => {
   location.assign(url.href);
 
 });
-
-loadSession();
+
 
 
 $('#gridsButton').addEventListener('click', () => {
@@ -1095,3 +1094,13 @@ $('#gridsButton').addEventListener('click', () => {
   title.focus({ preventScroll: true });
   title.closest('.grid-manager').scrollIntoView({ behavior: 'instant', block: 'start' });
 });
+
+let automaticStockRefresh=false;
+setInterval(async()=>{
+  if(automaticStockRefresh||!state.user||document.hidden||$('#refreshButton').disabled)return;
+  automaticStockRefresh=true;
+  try{await loadStock();}catch(_error){/* Keep the current view when temporarily offline. */}
+  finally{automaticStockRefresh=false;}
+},600000);
+
+loadSession();

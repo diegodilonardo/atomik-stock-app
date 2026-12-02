@@ -47,9 +47,10 @@ async function loadMaster(refresh = false, companyCode = '0') {
   const source = require('./fashion-source').fashionSource(companyCode);
   if (!source) throw Object.assign(new Error('La empresa no tiene configurado un maestro de moda.'), { status: 400 });
   const key = JSON.stringify([source.code,source.path,source.host,source.port,source.user]);
-  if (pendingByCompany.has(key)) return pendingByCompany.get(key);
   const cached = cachedByCompany.get(key);
-  if (!refresh && cached && Date.now() - cached.timestamp < 3600000) return cached;
+  // Serve the last valid snapshot while the scheduled refresh is running.
+  if (!refresh && cached) return cached;
+  if (pendingByCompany.has(key)) return pendingByCompany.get(key);
   const pending = (async () => {
     const client = new Client(30000);
     try {

@@ -514,4 +514,19 @@
     renderTabs();masterOptions();gridOptions();$('workspace').hidden=false;
     status(`Maestro disponible: ${products.length} productos. Elegí año y temporada para comenzar.`);
   });
+
+  let automaticMasterRefresh=false;
+  setInterval(async()=>{
+    if(automaticMasterRefresh||busy||document.hidden||$('workspace').hidden)return;
+    automaticMasterRefresh=true;
+    try{
+      const data=await(await request('fashion/master')).json();
+      if(busy)return;
+      products=data.products;
+      masterOptions();
+      missingButton.hidden=![...assignments.keys()].some(id=>!products.some(p=>p.id===id));
+      render();
+    }catch(_error){/* Preserve the last valid products and unsaved assignments. */}
+    finally{automaticMasterRefresh=false;}
+  },600000);
 })();

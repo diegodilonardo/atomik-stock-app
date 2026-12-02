@@ -20,6 +20,7 @@ function harness() {
     MultiSelect: class { constructor() { this.values = []; } setOptions() {} setValues(values) { this.values = values; } },
     confirm: () => true,
     setTimeout: callback => { timers.set(++timerId, callback); return timerId; },
+    setInterval: () => 1,
     clearTimeout: id => timers.delete(id)
   });
   const source = fs.readFileSync(path.join(__dirname, '../public/js/app.js'), 'utf8').replace(/loadSession\(\);\s*$/, '');
