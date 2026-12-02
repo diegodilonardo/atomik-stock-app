@@ -156,9 +156,13 @@ async function buildWorkbook(company, rows = null, excelColumns) {
   const singles = data.filter((row) => row.NIVEL === 900 && Number(row.STOCK) > 0);
   if (modules.length) configureSheet(workbook.addWorksheet('MODULOS'), `GRILLA ${company.NOMBRE} MODULOS - STOCK`, 'MODULOS', modules, true, false, company.PUBLIC_PRICE_FACTOR);
   if (actioned.length) configureSheet(workbook.addWorksheet('ACCIONADO'), `GRILLA ${company.NOMBRE} ACCIONADO - STOCK`, 'FUERA_DE_LINEA', actioned, true, false, company.PUBLIC_PRICE_FACTOR);
-  const horizontal = singles.length
-    ? require('./singles-excel').configureSingles(workbook, singles, company)
-    : { refs: [], photos: [] };
+  let horizontal={refs:[],photos:[]};
+  if(singles.length && excelColumns?.includes('singlesList')){
+    const sheet=workbook.addWorksheet('SUELTOS');sheet.singlesList=true;
+    const list=singles.map(row=>({...row,PARES:1}));
+    configureSheet(sheet, `GRILLA ${company.NOMBRE} SUELTOS - STOCK`, 'SUELTOS_LISTA', list, false, false, company.PUBLIC_PRICE_FACTOR);
+    horizontal={photos:list,refs:list.map((row,i)=>({code:row.CODIGO,alfa:row.COD_ALFA,address:'M'+(i+3),price:row.PRICE_WHOLESALE??Number(row.PRECIO||0)}))};
+  }else if(singles.length)horizontal=require('./singles-excel').configureSingles(workbook,singles,company);
   configureSummary(workbook.addWorksheet('RESUMEN'));
   const order = workbook.addWorksheet('PEDIDO');
   order.addRow(['CODIGO', 'COD_ALFA', 'CANTIDAD']);

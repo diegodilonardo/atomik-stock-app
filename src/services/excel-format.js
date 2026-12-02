@@ -6,8 +6,8 @@ function applyOriginalFormat(workbook) {
   // Preserve worksheet merges and drawing anchors when applying the reference theme.
   workbook._themes = clone(profile.themes);
   for (const sheet of workbook.worksheets) {
-    const source = profile.sheets[sheet.name];
-    if (!source || sheet.name === 'SUELTOS') continue;
+    const source = profile.sheets[sheet.singlesList ? 'MODULOS' : sheet.name];
+    if (!source || (sheet.name === 'SUELTOS' && !sheet.singlesList)) continue;
     sheet.properties = clone(source.properties);
     sheet.pageSetup = clone(source.pageSetup);
     sheet.headerFooter = clone(source.headerFooter);

@@ -1,5 +1,5 @@
-const KEYS = ['image','year','model','color','curve','pairs','sex','age','discipline','wholesale','public','base','brand','license','hideStockModules','hideStockActioned','hideStockSingles'];
-const DEFAULTS = KEYS.filter(key => !['base','brand','license','hideStockModules','hideStockActioned','hideStockSingles'].includes(key));
+const KEYS = ['image','year','model','color','curve','pairs','sex','age','discipline','wholesale','public','base','brand','license','hideStockModules','hideStockActioned','hideStockSingles','singlesList'];
+const DEFAULTS = KEYS.filter(key => !['base','brand','license','hideStockModules','hideStockActioned','hideStockSingles','singlesList'].includes(key));
 function normalizeColumns(value) {
   if (!Array.isArray(value) || value.some(key => !KEYS.includes(key))) throw Object.assign(new Error('Columnas de Excel invalidas'), {status:400});
   return [...new Set(value)];
@@ -10,13 +10,14 @@ function applyColumns(book, selection, products) {
   const maps = { MODULOS: {image:2,year:3,model:4,color:5,curve:6,pairs:7,sex:8,age:9,discipline:10,wholesale:16,public:17},
     ACCIONADO: {image:2,year:3,model:4,color:5,curve:6,pairs:7,sex:8,age:9,discipline:10,wholesale:16,public:17},
     SUELTOS: {image:2,year:3,model:4,color:5,sex:6,age:7,discipline:8,wholesale:9,public:10} };
+  if(book.getWorksheet('SUELTOS')?.singlesList)maps.SUELTOS={...maps.MODULOS};
   for (const [name,map] of Object.entries(maps)) {
     const sheet=book.getWorksheet(name);
     if (!sheet) continue;
     const stockKey={MODULOS:'hideStockModules',ACCIONADO:'hideStockActioned',SUELTOS:'hideStockSingles'}[name];
-    if(name==='SUELTOS'){for(const row of products.SUELTOS)sheet.getRow(row.EXCEL_IMAGE_ROW+1).hidden=selected.has(stockKey);}
+    if(name==='SUELTOS'&&!sheet.singlesList){for(const row of products.SUELTOS)sheet.getRow(row.EXCEL_IMAGE_ROW+1).hidden=selected.has(stockKey);}
     else sheet.getColumn(14).hidden=selected.has(stockKey);
-    for(const [key,col] of Object.entries(map)) sheet.getColumn(col).hidden=!selected.has(key);
+    for(const [key,col] of Object.entries(map)) sheet.getColumn(col).hidden=sheet.singlesList&&key==='curve'?false:!selected.has(key);
     let col=sheet.getRow(2).cellCount+1;
     if (name !== 'SUELTOS' && ['base','brand','license'].some(key=>selected.has(key))) {
       for(let c=19;c<col;c++) sheet.getColumn(c).hidden=true;

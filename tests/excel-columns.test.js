@@ -46,3 +46,21 @@ test('stock se oculta por solapa sin borrar valores ni afectar las otras hojas',
  assert.equal(book.getWorksheet('SUELTOS').getRow(4).hidden,true);
  assert.equal(book.getWorksheet('SUELTOS').getCell('L4').value,7);
 });
+test('SUELTOS en lista conserva talle, pedido, resumen y stock oculto',async()=>{
+ const company={ID_EMPRESA:1,NOMBRE:'Test',PUBLIC_PRICE_FACTOR:1.85};
+ const rows=['S','M'].map((t,i)=>({ID_EMPRESA:1,NIVEL:900,CODIGO:'00'+i,COD_ALFA:'ALFA'+i,DMODC:'Modelo',DCOLORC:'Azul',TALLC:t,STOCK:5,PARES:1,PRECIO:100,PRICE_WHOLESALE:100,PRICE_PUBLIC:185}));
+ const options=['model','color','wholesale','public','singlesList','hideStockSingles'];
+ assert.ok(normalizeRules({excelColumns:options},true).excelColumns.includes('singlesList'));
+ const book=await buildWorkbook(company,rows,options);
+ const loaded=new ExcelJS.Workbook();await loaded.xlsx.load(await book.xlsx.writeBuffer());
+ const sheet=loaded.getWorksheet('SUELTOS');
+ assert.equal(sheet.getCell('F3').value,'S');assert.equal(sheet.getCell('F4').value,'M');
+ assert.equal(sheet.getColumn(6).hidden,false);assert.equal(sheet.getColumn(14).hidden,true);
+ assert.equal(sheet.getCell('N3').value,5);assert.equal(sheet.getCell('M3').protection.locked,false);
+ assert.ok(sheet.getCell('M3').dataValidation.formulae[0].includes('$N3'));
+ assert.equal(sheet.getCell('R3').formula,'M3*U3*P3');
+ assert.equal(loaded.getWorksheet('CONSOLIDADO').getCell('C1').formula,"'SUELTOS'!M3");
+ assert.equal(loaded.getWorksheet('CONSOLIDADO').getCell('C2').formula,"'SUELTOS'!M4");
+ assert.match(loaded.getWorksheet('RESUMEN').getCell('F8').formula,/CONSOLIDADO/);
+ assert.equal(sheet.getColumn(11).hidden,true);assert.equal(sheet.getColumn(12).hidden,true);
+});
