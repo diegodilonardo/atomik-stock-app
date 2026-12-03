@@ -17,6 +17,28 @@ function applyColumns(book, selection, products) {
     const stockKey={MODULOS:'hideStockModules',ACCIONADO:'hideStockActioned',SUELTOS:'hideStockSingles'}[name];
     if(name==='SUELTOS'&&!sheet.singlesList){for(const row of products.SUELTOS)sheet.getRow(row.EXCEL_IMAGE_ROW+1).hidden=selected.has(stockKey);}
     else sheet.getColumn(14).hidden=selected.has(stockKey);
+    if(selected.has(stockKey)){
+      const validateOrder=cell=>{
+        cell.dataValidation={type:'custom',allowBlank:true,formulae:[`AND(ISNUMBER(${cell.address}),${cell.address}=INT(${cell.address}),${cell.address}>=0)`],
+          showErrorMessage:true,errorStyle:'stop',errorTitle:'Pedido inválido',error:'Ingresá una cantidad entera mayor o igual a cero.',
+          showInputMessage:true,promptTitle:'Cantidad a pedir',prompt:'Ingresá una cantidad entera mayor o igual a cero.'};
+      };
+      if(name==='SUELTOS'&&!sheet.singlesList){
+        for(const product of products.SUELTOS){
+          const start=product.EXCEL_IMAGE_ROW;
+          // Only the size cells contain stock; metadata and merged totals are retained.
+          sheet.getRow(start+2).eachCell(cell=>{
+            if(cell.dataValidation?.type){sheet.getCell(start+1,cell.col).value=null;validateOrder(cell);}
+          });
+          sheet.getCell(start+1,11).value=null;
+        }
+      }else{
+        for(let r=3;r<=sheet.rowCount;r++){
+          sheet.getCell(r,14).value=null;
+          const order=sheet.getCell(r,13);if(order.dataValidation?.type)validateOrder(order);
+        }
+      }
+    }
     for(const [key,col] of Object.entries(map)) sheet.getColumn(col).hidden=sheet.singlesList&&key==='curve'?false:!selected.has(key);
     let col=sheet.getRow(2).cellCount+1;
     if (name !== 'SUELTOS' && ['base','brand','license'].some(key=>selected.has(key))) {

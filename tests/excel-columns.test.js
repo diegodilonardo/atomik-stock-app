@@ -27,24 +27,26 @@ test('seleccion de columnas conserva formulas, bloqueos y pedidos en todas las s
  assert.equal(normalizeRules({excelColumns:['brand','model']},true).excelColumns.length,2);
  assert.throws(()=>normalizeRules({excelColumns:['codigo']},true),/invalidas/);
 });
-test('stock se oculta por solapa sin borrar valores ni afectar las otras hojas',()=>{
+test('stock excluido no conserva cantidades ni afecta las otras hojas',()=>{
  const {applyColumns,DEFAULTS}=require('../src/services/excel-columns');
  const book=new ExcelJS.Workbook();
  for(const name of ['MODULOS','ACCIONADO','SUELTOS'])book.addWorksheet(name);
  book.getWorksheet('MODULOS').getCell('N3').value=10;
  book.getWorksheet('SUELTOS').getCell('L4').value=7;
+ book.getWorksheet('SUELTOS').getCell('L5').value=0;
+ book.getWorksheet('SUELTOS').getCell('L5').dataValidation={type:'custom',formulae:['L5<=L4']};
  const products={MODULOS:[],ACCIONADO:[],SUELTOS:[{EXCEL_IMAGE_ROW:3}]};
  const rules=normalizeRules({excelColumns:[...DEFAULTS,'hideStockModules']},true);
  applyColumns(book,rules.excelColumns,products);
  assert.equal(book.getWorksheet('MODULOS').getColumn(14).hidden,true);
  assert.equal(book.getWorksheet('ACCIONADO').getColumn(14).hidden,false);
  assert.equal(book.getWorksheet('SUELTOS').getRow(4).hidden,false);
- assert.equal(book.getWorksheet('MODULOS').getCell('N3').value,10);
+ assert.equal(book.getWorksheet('MODULOS').getCell('N3').value,null);
  applyColumns(book,[...DEFAULTS,'hideStockSingles','hideStockActioned'],products);
  assert.equal(book.getWorksheet('MODULOS').getColumn(14).hidden,false);
  assert.equal(book.getWorksheet('ACCIONADO').getColumn(14).hidden,true);
  assert.equal(book.getWorksheet('SUELTOS').getRow(4).hidden,true);
- assert.equal(book.getWorksheet('SUELTOS').getCell('L4').value,7);
+ assert.equal(book.getWorksheet('SUELTOS').getCell('L4').value,null);
 });
 test('SUELTOS en lista conserva talle, pedido, resumen y stock oculto',async()=>{
  const company={ID_EMPRESA:1,NOMBRE:'Test',PUBLIC_PRICE_FACTOR:1.85};
@@ -56,11 +58,21 @@ test('SUELTOS en lista conserva talle, pedido, resumen y stock oculto',async()=>
  const sheet=loaded.getWorksheet('SUELTOS');
  assert.equal(sheet.getCell('F3').value,'S');assert.equal(sheet.getCell('F4').value,'M');
  assert.equal(sheet.getColumn(6).hidden,false);assert.equal(sheet.getColumn(14).hidden,true);
- assert.equal(sheet.getCell('N3').value,5);assert.equal(sheet.getCell('M3').protection.locked,false);
- assert.ok(sheet.getCell('M3').dataValidation.formulae[0].includes('$N3'));
+ assert.equal(sheet.getCell('N3').value,null);assert.equal(sheet.getCell('M3').protection.locked,false);
+ assert.equal(sheet.getCell('M3').dataValidation.formulae[0],'AND(ISNUMBER(M3),M3=INT(M3),M3>=0)');
  assert.equal(sheet.getCell('R3').formula,'M3*U3*P3');
  assert.equal(loaded.getWorksheet('CONSOLIDADO').getCell('C1').formula,"'SUELTOS'!M3");
  assert.equal(loaded.getWorksheet('CONSOLIDADO').getCell('C2').formula,"'SUELTOS'!M4");
  assert.match(loaded.getWorksheet('RESUMEN').getCell('F8').formula,/CONSOLIDADO/);
  assert.equal(sheet.getColumn(11).hidden,true);assert.equal(sheet.getColumn(12).hidden,true);
+});
+test('sueltos agrupados sin stock no conservan cantidades en el archivo generado',async()=>{
+ const row={ID_EMPRESA:1,NIVEL:900,CODIGO:'001',COD_ALFA:'A01',DMODC:'Modelo',DCOLORC:'Azul',TALLC:'40',STOCK:987654,PARES:1,PRECIO:100,PRICE_PUBLIC:185};
+ const book=await buildWorkbook({ID_EMPRESA:1,NOMBRE:'Test',PUBLIC_PRICE_FACTOR:1.85},[row],['model','hideStockSingles']);
+ const bytes=await book.xlsx.writeBuffer(),loaded=new ExcelJS.Workbook();await loaded.xlsx.load(bytes);
+ const sheet=loaded.getWorksheet('SUELTOS');
+ assert.equal(sheet.getCell('L4').value,null);
+ assert.equal(sheet.getCell('L5').dataValidation.formulae[0],'AND(ISNUMBER(L5),L5=INT(L5),L5>=0)');
+ const zip=await require('jszip').loadAsync(bytes);
+ for(const name of Object.keys(zip.files).filter(n=>/^xl\/worksheets\/sheet\d+\.xml$/.test(n)))assert.ok(!(await zip.file(name).async('string')).includes('987654'));
 });
