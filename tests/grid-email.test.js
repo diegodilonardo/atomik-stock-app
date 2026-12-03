@@ -37,3 +37,9 @@ test('descarga EML como borrador con destinatarios y adjunto sin SMTP',async()=>
  assert.match(text,/Hola, adjunto lista/);
  await assert.rejects(buildGridDraft({}, {EXPORT_STATUS:'ERROR'}),/Generá/);
 });
+test('archivo ausente indica regenerar antes de enviar o descargar',async()=>{
+ const {buildGridDraft,sendGridEmail}=require('../src/services/grid-email');
+ const grid={EXPORT_PATH:require('node:path').join(require('node:os').tmpdir(),require('node:crypto').randomUUID()+'.xlsx'),EXPORT_STATUS:'SUCCESS',EMAIL_RECIPIENTS:'a@example.com'};
+ await assert.rejects(buildGridDraft({},grid),e=>e.status===400&&e.message.includes('Generar ahora')&&!e.message.includes('ENOENT'));
+ await assert.rejects(sendGridEmail({},grid,{SMTP_HOST:'smtp.example.com',SMTP_FROM:'a@example.com'},()=>{throw Error('No debe conectar');}),/No se encuentra el Excel/);
+});
