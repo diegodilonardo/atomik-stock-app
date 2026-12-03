@@ -411,3 +411,40 @@ En Moda, seleccionar los talles de un mismo modelo/color/año/temporada y usar A
 Para aplicar una curva a varias combinaciones, abrir Aplicar una curva por modelo y color. Elegir una curva de la grilla y categoría de destino; se listan las combinaciones de la vista actual y se buscan sus talles completos en el maestro. Marcar las disponibles, revisar y confirmar. Faltantes, duplicados, stock no cero y pertenencia a otra curva bloquean la combinación; no se modifica parcialmente. Guardar la grilla persiste todas las curvas creadas.
 
 Las distribuciones también pueden crearse sin seleccionar ni asignar productos: Definir curva sin seleccionar productos permite cargar talles/cantidades y conservarlas en curveTemplates de la grilla, incluso antes de asignar artículos. Para exportar sigue siendo necesario tener productos. La aplicación masiva usa los filtros Modelos asignados y Colores asignados, y exige que todos los talles de la distribución estén entre los productos ya asignados, independientemente de los filtros de exploración.
+
+### Envío automático de grillas por SMTP
+En **Exportación automática**, activá el envío, cargá hasta 50 destinatarios
+(separados por punto y coma o por línea) y presioná **Guardar programación**.
+El cron adjunta el Excel solo después de generarlo correctamente. Se usa copia
+oculta y el estado del correo se informa separado del estado de la exportación.
+Las descargas manuales y el script de exportación no envían correos.
+
+Configurá SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_FROM, SMTP_USER y SMTP_PASSWORD
+en el .env del servidor. Para TLS directo usá puerto 465 y SMTP_SECURE=true;
+para STARTTLS usá el puerto de tu proveedor (habitualmente 587) y false.
+Un relay sin autenticación puede dejar usuario y contraseña vacíos; se exige TLS.
+SMTP_MAX_ATTACHMENT_MB limita el tamaño del archivo (20 MB por defecto);
+considerá que la codificación del adjunto aumenta el tamaño del correo.
+
+Ejecutá las migraciones y reiniciá el servicio después de configurar SMTP.
+La migración 019 conserva las programaciones y deja el envío desactivado.
+No se reintenta automáticamente un correo fallido o de resultado incierto para
+evitar duplicados. Revisá su recepción antes de tomar una acción manual.
+“SENT” indica aceptación por SMTP, no confirmación de entrega en la bandeja.
+
+### Configuración SMTP desde la aplicación
+El superadministrador dispone de **Configuración de correo** en el menú lateral.
+Seleccioná primero la empresa y abrí Configuración de correo. Cada empresa
+tiene su propio SMTP en dbo.COMPANY_SMTP_SETTINGS (migración 021). Los cambios
+se usan en el siguiente envío sin reiniciar. No hay respaldo automático con las
+credenciales globales del .env ni con el servidor de otra empresa. Si falta SMTP,
+se conserva el Excel y se registra el error de envío. La configuración global
+anterior se conserva sin asignarla automáticamente a ninguna empresa.
+
+La contraseña no se devuelve a la pantalla. Dejarla vacía conserva la existente;
+para cambiarla, escribir la nueva. Vaciar el usuario elimina la contraseña guardada
+(para relays sin autenticación). La contraseña se cifra con AES-256-GCM usando
+SMTP_ENCRYPTION_KEY; si no se define, se usa una clave derivada de JWT_SECRET.
+Conservá esa clave junto con los respaldos del servidor: cambiarla requiere volver
+a cargar la contraseña SMTP. La clave queda en el servidor, fuera de SQL y Git.
+Guardar la configuración no envía un correo ni comprueba las credenciales.

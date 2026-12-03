@@ -1,0 +1,21 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {validateEmail,sendGridEmail}=require('../src/services/grid-email');
+test('valida destinatarios y elimina repetidos',()=>{
+ assert.deepEqual(validateEmail({emailEnabled:true,emailRecipients:'A@example.com; a@example.com\nb@example.com'}),{enabled:true,recipients:'a@example.com;b@example.com'});
+ for(const emailRecipients of ['invalido','a@example.com\r\nBcc: otro@example.com','']){
+ assert.throws(()=>validateEmail({emailEnabled:true,emailRecipients}));}
+ assert.equal(validateEmail({}).enabled,false);
+});
+test('SMTP adjunta el archivo generado, usa copia oculta y cierra conexión',async()=>{
+ let message,options,closed=false;
+ const env={SMTP_HOST:'smtp.example.com',SMTP_FROM:'grillas@example.com',SMTP_USER:'user',SMTP_PASSWORD:'secret'};
+ await sendGridEmail({NOMBRE:'Test'},{NAME:'Calzado',EXPORT_PATH:__filename,EMAIL_RECIPIENTS:'a@example.com;b@example.com'},env,opts=>{options=opts;return {sendMail:async m=>{message=m;return {rejected:[]}},close(){closed=true;}};});
+ assert.equal(options.requireTLS,true);assert.equal(closed,true);
+ assert.deepEqual(message.bcc,['a@example.com','b@example.com']);assert.equal(message.attachments[0].path,__filename);
+ assert.equal(message.to,'grillas@example.com');
+});
+test('errores SMTP no exponen credenciales y el límite impide envío',async()=>{
+ const grid={NAME:'Test',EXPORT_PATH:__filename,EMAIL_RECIPIENTS:'a@example.com'},env={SMTP_HOST:'smtp.example.com',SMTP_FROM:'grillas@example.com'};
+ await assert.rejects(sendGridEmail({},grid,env,()=>({sendMail:async()=>{throw Error('secret password');},close(){}})),e=>!e.message.includes('secret')&&e.message.includes('No se pudo confirmar'));
+ await assert.rejects(sendGridEmail({},grid,{...env,SMTP_MAX_ATTACHMENT_MB:0.000001},()=>{throw Error('No debe conectar');}),/tamaño máximo/);
+});

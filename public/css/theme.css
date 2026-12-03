@@ -84,3 +84,5 @@ tbody tr:hover { background:#f3f7fb; }
   .grid-manager button,.grid-manager a.button { width:auto; flex:1 1 150px; }
 }
 @media(prefers-reduced-motion:reduce) { .primary,.secondary,.button { transition:none; } }
+
+.smtp-settings-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.smtp-settings-form label{display:grid;gap:6px;font-size:13px;font-weight:650}.smtp-settings-form small{font-weight:400;color:var(--muted)}.smtp-settings-form #smtpStatus{grid-column:1/-1}.smtp-settings-form button{justify-self:start}@media(max-width:680px){.smtp-settings-form{grid-template-columns:1fr}}@media(min-width:681px) and (max-width:1000px){#smtpButton:before{content:"CORREO";font-size:10px}}

@@ -33,6 +33,7 @@
         <button id="gridsButton" class="nav-item" type="button" title="Ir a Grillas de stock" aria-controls="gridsTitle">Grillas de stock</button>
         <a id="fashionButton" class="nav-item hidden" href="/moda.html">Grillas de moda</a>
         <button id="usersButton" class="nav-item admin-only" type="button">Usuarios</button>
+        <button id="smtpButton" class="nav-item hidden" type="button">Configuración de correo</button>
         <button id="companyButton" class="nav-item admin-only" type="button">Configuración de empresa</button>
       </nav>
       <div class="sidebar-footer"><span id="userName"></span><small id="userRole"></small><button id="logoutButton" class="link">Cerrar sesión</button></div>
@@ -127,10 +128,15 @@
           <div class="grid-controls">
             <label><span><input id="exportEnabled" type="checkbox" style="width:auto"> Activar exportación diaria</span></label>
             <label>Horario de Argentina<input id="exportTime" type="time" value="08:00"></label>
-            <label>Ruta completa del Excel<input id="exportPath" maxlength="400" placeholder="Ej.: C:\Grillas\Calzado.xlsx"></label>
+            <label>Carpeta de destino<input id="exportPath" maxlength="400" placeholder="Ej.: C:\Grillas o \\servidor\carpeta"></label>
             <button id="saveSchedule" type="button" class="secondary">Guardar programación</button>
           </div>
-          <p>Usa las reglas guardadas y el stock vigente. Reemplaza el Excel de esa ruta cada día. La aplicación debe estar encendida; si inicia después del horario, recupera la ejecución pendiente del día.</p>
+          <p>Indicá solo la carpeta. El nombre del archivo se genera con el nombre y número de la grilla. Usa las reglas guardadas y el stock vigente, y reemplaza ese Excel cada día. También se admiten las rutas completas .xlsx ya configuradas. La aplicación debe estar encendida; si inicia después del horario, recupera la ejecución pendiente del día.</p>
+          <section class="excel-stock-options"><h4>Enviar por correo después de generar</h4>
+          <label><input id="gridEmailEnabled" type="checkbox"> Enviar automáticamente el Excel adjunto</label>
+          <label>Destinatarios<textarea id="gridEmailRecipients" rows="3" maxlength="4000" placeholder="ventas@empresa.com; vendedor@empresa.com"></textarea></label>
+          <p>Separá las direcciones con punto y coma o una por línea. Los destinatarios se envían en copia oculta. Confirmá con Guardar programación.</p>
+          <p id="gridEmailStatus" role="status"></p></section>
           <p id="scheduleStatus" role="status">Guardá o seleccioná una grilla para programarla.</p>
         </fieldset>
         </details>
@@ -193,6 +199,23 @@
     </section>
   </div>
   <script src="/js/multi-select.js" defer></script>
+  <div id="smtpModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="smtpTitle">
+    <section class="modal-card"><header><div><p class="eyebrow">ADMINISTRACIÓN GENERAL</p><h2 id="smtpTitle">Configuración de correo SMTP</h2></div><button id="closeSmtp" type="button" class="icon-button" aria-label="Cerrar">×</button></header>
+      <p>Se usa únicamente para las grillas de la empresa seleccionada. Cada empresa tiene su propio servidor y credenciales. Los destinatarios se configuran en cada grilla.</p>
+      <form id="smtpForm" class="smtp-settings-form">
+        <label>Servidor SMTP<input id="smtpHost" required maxlength="253" placeholder="smtp.gmail.com"></label>
+        <label>Puerto<input id="smtpPort" type="number" min="1" max="65535" required></label>
+        <label>Seguridad<select id="smtpSecure"><option value="true">SSL / TLS directo (puerto 465)</option><option value="false">STARTTLS (habitualmente puerto 587)</option></select></label>
+        <label>Correo remitente<input id="smtpFrom" type="email" required></label>
+        <label>Usuario SMTP<input id="smtpUser" maxlength="254" autocomplete="off"></label>
+        <label>Contraseña SMTP<input id="smtpPassword" type="password" autocomplete="new-password" maxlength="2048"><small id="smtpPasswordHint">Dejá vacío para conservar la contraseña guardada.</small></label>
+        <label>Tamaño máximo del adjunto (MB)<input id="smtpMaxMb" type="number" min="1" max="100" required></label>
+        <p id="smtpStatus" role="status" class="error"></p>
+        <button id="saveSmtp" class="primary" type="submit">Guardar configuración SMTP</button>
+      </form>
+    </section>
+  </div>
+  <script src="/js/smtp-settings.js" defer></script>
   <script src="/js/app.js" defer></script>
   <script src="/js/stock-scroll.js" defer></script>
   <script src="/js/product-photos.js" defer></script>

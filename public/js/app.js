@@ -111,7 +111,7 @@ function toast(message, isError = false) {
 
 
 
-function showLogin() { clearPasswordForm(); $('#companyModal').classList.add('hidden'); $('#usersModal').classList.add('hidden'); $('#loginView').classList.remove('hidden'); $('#appView').classList.add('hidden'); }
+function showLogin() { $('#smtpModal').classList.add('hidden');$('#smtpPassword').value=''; clearPasswordForm(); $('#companyModal').classList.add('hidden'); $('#usersModal').classList.add('hidden'); $('#loginView').classList.remove('hidden'); $('#appView').classList.add('hidden'); }
 
 async function showApp() {
 
@@ -145,6 +145,7 @@ async function showApp() {
 
   $('#loginView').classList.add('hidden'); $('#appView').classList.remove('hidden');
 
+  $('#smtpButton').classList.toggle('hidden',!state.user.isSuperAdmin);
   $('#companyName').textContent = state.user.companyName;
 
   $('#companyHeading').textContent = `GRILLA ${state.user.companyName}`;
@@ -1033,7 +1034,10 @@ function renderSchedule() {
 
   $('#exportTime').value = selectedGrid?.EXPORT_TIME || '08:00';
 
-  $('#exportPath').value = selectedGrid?.EXPORT_PATH || '';
+  $('#exportPath').value = selectedGrid?.EXPORT_DIRECTORY || selectedGrid?.EXPORT_PATH || '';
+  $('#gridEmailEnabled').checked=Boolean(selectedGrid?.EMAIL_ENABLED);
+  $('#gridEmailRecipients').value=selectedGrid?.EMAIL_RECIPIENTS||'';
+  $('#gridEmailStatus').textContent=selectedGrid?.EMAIL_STATUS==='SENT'?'Último correo aceptado por el servidor: '+dateTime(selectedGrid.EMAIL_SENT_AT):selectedGrid?.EMAIL_STATUS==='ERROR'?'Excel generado. Correo no confirmado: '+selectedGrid.EMAIL_ERROR:'El envío requiere SMTP configurado en el servidor y exportación diaria activa.';
 
   const status = selectedGrid?.EXPORT_STATUS;
 
@@ -1063,7 +1067,7 @@ $('#saveSchedule').addEventListener('click', async () => {
 
       version: selectedGrid.VERSION, enabled: $('#exportEnabled').checked,
 
-      time: $('#exportTime').value, path: $('#exportPath').value.trim()
+      time: $('#exportTime').value, path: $('#exportPath').value.trim(), emailEnabled:$('#gridEmailEnabled').checked,emailRecipients:$('#gridEmailRecipients').value
 
     }) });
 

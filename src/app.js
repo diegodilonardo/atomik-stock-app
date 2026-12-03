@@ -20,6 +20,7 @@ function createApp() {
   app.use('/api/imports', authenticate, require('./routes/import-routes'));
   app.use('/api/export', authenticate, require('./routes/export-routes'));
   app.use('/api/users', authenticate, require('./routes/user-routes'));
+  app.use('/api/smtp', authenticate, require('./routes/smtp-routes'));
   app.use('/api/company', authenticate, require('./routes/company-routes'));
   app.use('/api/grids', authenticate, require('./routes/grid-routes'));
   app.use('/api/fashion', authenticate, require('./routes/fashion-routes'));

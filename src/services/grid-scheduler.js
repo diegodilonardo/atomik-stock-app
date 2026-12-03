@@ -8,14 +8,24 @@ const { replaceSharedExcel } = require('./excel-service');
 const logger = require('../utils/logger');
 const TIMEZONE = 'America/Argentina/Buenos_Aires';
 
-function validateSchedule(body) {
+function validateSchedule(body, grid) {
   if (typeof body.enabled !== 'boolean') throw invalid('Indique si la exportacion esta activa');
   if (!body.enabled) return { enabled: false, time: null, path: null };
   if (typeof body.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(body.time)) throw invalid('Indique una hora valida');
-  let path;
-  try { path = normalizeFile(body.path); } catch (error) { throw invalid(error.message); }
+  let path, directory;
+  let value=String(body.path||'').trim();
+  if(!/\.xlsx$/i.test(value) && grid){
+    const win=require('node:path').win32;
+    const folder=value.replace(/[\\]+$/,'');
+    try{normalizeFile(win.join(folder,'check.xlsx'));}catch(error){throw invalid(error.message);}
+    if(!win.isAbsolute(value)||(!/^[A-Za-z]:\\/.test(value)&&!value.startsWith('\\\\')))throw invalid('Indicá una carpeta completa de Windows o de red.');
+    directory=win.normalize(value);
+    let name=String(grid.NAME||'Grilla').replace(/[<>:"/\\|?*\x00-\x1f]/g,'-').replace(/[. ]+$/,'').slice(0,120)||'Grilla';
+    value=win.join(directory,name+' - '+grid.ID_GRID+'.xlsx');
+  }
+  try { path = normalizeFile(value); } catch (error) { throw invalid(error.message); }
   if (!/\.xlsx$/i.test(path)) throw invalid('La ruta debe terminar en .xlsx');
-  return { enabled: true, time: body.time, path };
+  return { enabled: true, time: body.time, path, ...(directory?{directory}:{}) };
 }
 
 function localClock(now) {
@@ -37,7 +47,7 @@ async function runScheduledExports(now = new Date()) {
         const grid = await getGrid(item.ID_EMPRESA, item.ID_GRID);
         const company = await getCompany(item.ID_EMPRESA);
         const claim = await pool.request().input('id', sql.Int, grid.ID_GRID).input('date', sql.Date, clock.date).input('time', sql.Char(5), clock.time)
-          .query(`UPDATE dbo.STOCK_GRIDS SET EXPORT_LAST_DATE=@date,EXPORT_STATUS='RUNNING',EXPORT_ERROR=NULL,EXPORT_FINISHED_AT=NULL
+          .query(`UPDATE dbo.STOCK_GRIDS SET EXPORT_LAST_DATE=@date,EXPORT_STATUS='RUNNING',EXPORT_ERROR=NULL,EXPORT_FINISHED_AT=NULL,EMAIL_STATUS=NULL,EMAIL_ERROR=NULL,EMAIL_SENT_AT=NULL
             OUTPUT INSERTED.ID_GRID WHERE ID_GRID=@id AND ACTIVE=1 AND EXPORT_ENABLED=1 AND EXPORT_TIME<=@time
             AND (EXPORT_LAST_DATE IS NULL OR EXPORT_LAST_DATE<@date)`);
         if (!claim.recordset.length) return;
@@ -49,6 +59,15 @@ async function runScheduledExports(now = new Date()) {
         await pool.request().input('id', sql.Int, grid.ID_GRID).input('error', sql.NVarChar(2000), error)
           .query(`UPDATE dbo.STOCK_GRIDS SET EXPORT_STATUS=CASE WHEN @error IS NULL THEN 'SUCCESS' ELSE 'ERROR' END,
             EXPORT_ERROR=@error,EXPORT_FINISHED_AT=SYSDATETIMEOFFSET() WHERE ID_GRID=@id`);
+        if(!error && grid.EMAIL_ENABLED){
+          let mailError=null;
+          try{await require('./grid-email').sendGridEmail(company,grid,await require('./smtp-settings').settings(company.ID_EMPRESA));}
+          catch(failure){mailError=String(failure.message).slice(0,1000);}
+          await pool.request().input('id',sql.Int,grid.ID_GRID).input('error',sql.NVarChar(1000),mailError)
+            .query(`UPDATE dbo.STOCK_GRIDS SET EMAIL_STATUS=CASE WHEN @error IS NULL THEN 'SENT' ELSE 'ERROR' END,
+              EMAIL_ERROR=@error,EMAIL_SENT_AT=CASE WHEN @error IS NULL THEN SYSDATETIMEOFFSET() ELSE NULL END WHERE ID_GRID=@id`);
+          if(mailError)logger.warn({gridId:grid.ID_GRID},'Excel generado, correo no confirmado');
+        }
         if (error) logger.error({ gridId: grid.ID_GRID, error }, 'Fallo la exportacion programada');
         else logger.info({ gridId: grid.ID_GRID }, 'Grilla exportada');
       });

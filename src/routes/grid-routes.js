@@ -9,16 +9,20 @@ const { withCompanyLock } = require('../services/daily-job');
 
 router.put('/:id/schedule', requireRole('ADMIN'), async (req, res, next) => {
   try {
-    const schedule = validateSchedule(req.body);
+
+    const email=require('../services/grid-email').validateEmail(req.body);
     if (!Number.isInteger(req.body.version)) throw invalid('Version invalida');
     const result = await withCompanyLock(req.user.companyId, async () => {
-      await getGrid(req.user.companyId, req.params.id);
+      const grid=await getGrid(req.user.companyId, req.params.id);
+      const schedule=validateSchedule(req.body,grid);
       const pool = await getPool();
       return pool.request().input('company', sql.Int, req.user.companyId).input('id', sql.Int, Number(req.params.id))
         .input('version', sql.Int, req.body.version).input('user', sql.Int, req.user.id)
         .input('enabled', sql.Bit, schedule.enabled).input('time', sql.Char(5), schedule.time)
         .input('path', sql.NVarChar(400), schedule.path)
-        .query(`UPDATE dbo.STOCK_GRIDS SET EXPORT_ENABLED=@enabled,EXPORT_TIME=@time,EXPORT_PATH=@path,
+        .input('directory',sql.NVarChar(400),schedule.directory||null)
+        .input('emailEnabled',sql.Bit,email.enabled).input('recipients',sql.NVarChar(4000),email.recipients)
+        .query(`UPDATE dbo.STOCK_GRIDS SET EXPORT_ENABLED=@enabled,EXPORT_TIME=@time,EXPORT_PATH=@path,EXPORT_DIRECTORY=@directory,EMAIL_ENABLED=@emailEnabled,EMAIL_RECIPIENTS=@recipients,
           UPDATED_BY=@user,UPDATED_AT=SYSDATETIME(),VERSION=VERSION+1
           OUTPUT INSERTED.* WHERE ID_EMPRESA=@company AND ID_GRID=@id AND ACTIVE=1 AND VERSION=@version`);
     });
