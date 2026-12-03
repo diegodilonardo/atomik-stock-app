@@ -14,6 +14,22 @@ function validateEmail(body){
  if(enabled&&!to.length)throw Object.assign(new Error('Agregá al menos un destinatario para activar el envío.'),{status:400});
  return {enabled,recipients:to.join(';')};
 }
+function validateContent(body){
+ const subject=body.emailSubject??'',text=body.emailBody??'';
+ if(typeof subject!=='string'||subject.length>250||/[\r\n]/.test(subject)||typeof text!=='string'||text.length>20000)throw Object.assign(new Error('El asunto admite 250 caracteres sin saltos de línea y el cuerpo hasta 20000 caracteres.'),{status:400});
+ return {subject:subject.trim(),text};
+}
+function content(company,grid){
+ return {subject:grid.EMAIL_SUBJECT?.trim()||('Grilla '+company.NOMBRE+' — '+grid.NAME).replace(/[\r\n]/g,' '),
+ text:grid.EMAIL_BODY||'Se adjunta la grilla '+grid.NAME+' de '+company.NOMBRE+', generada automáticamente con el stock vigente.',
+ attachments:[{filename:path.win32.basename(grid.EXPORT_PATH),path:grid.EXPORT_PATH,contentType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}]};
+}
+async function buildGridDraft(company,grid,from){
+ if(!grid.EXPORT_PATH||grid.EXPORT_STATUS!=='SUCCESS')throw Object.assign(new Error('Generá correctamente el Excel antes de descargar el correo.'),{status:400});
+ const stat=await fs.stat(grid.EXPORT_PATH);if(stat.size>100*1024*1024)throw Object.assign(new Error('El Excel supera los 100 MB permitidos para descargar el correo.'),{status:400});
+ const transport=require('nodemailer').createTransport({streamTransport:true,buffer:true,newline:'windows'});
+ try{const result=await transport.sendMail({...content(company,grid),...(from?{from}:{}),bcc:recipients(grid.EMAIL_RECIPIENTS),headers:{'X-Unsent':'1'}});return result.message;}finally{transport.close();}
+}
 async function sendGridEmail(company,grid,env=process.env,createTransport=require('nodemailer').createTransport){
  const to=recipients(grid.EMAIL_RECIPIENTS);
  if(!to.length)throw new Error('La grilla no tiene destinatarios válidos.');
@@ -25,13 +41,11 @@ async function sendGridEmail(company,grid,env=process.env,createTransport=requir
  if(!Number.isFinite(maxMb)||maxMb<=0||stat.size>maxMb*1024*1024)throw new Error('El Excel supera el tamaño máximo configurado para correo.');
  const transport=createTransport({host:env.SMTP_HOST,port,secure:env.SMTP_SECURE==='true',requireTLS:env.SMTP_SECURE!=='true',auth:env.SMTP_USER?{user:env.SMTP_USER,pass:env.SMTP_PASSWORD}:undefined,connectionTimeout:30000,socketTimeout:120000});
  try{
-  const result=await transport.sendMail({from:from[0],to:from[0],bcc:to,subject:('Grilla '+company.NOMBRE+' — '+grid.NAME).replace(/[\r\n]/g,' '),
-   text:'Se adjunta la grilla '+grid.NAME+' de '+company.NOMBRE+', generada automáticamente con el stock vigente.',
-   attachments:[{filename:path.win32.basename(grid.EXPORT_PATH),path:grid.EXPORT_PATH,contentType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}]});
+  const result=await transport.sendMail({from:from[0],to:from[0],bcc:to,...content(company,grid)});
   if(result.rejected?.length)throw new Error('PARTIAL');
  }catch(e){
   if(e.message==='PARTIAL')throw new Error('El servidor de correo rechazó uno o más destinatarios. Revisá las direcciones antes de reenviar.');
   throw new Error('No se pudo confirmar el envío. Revisá la configuración SMTP y la recepción antes de reenviar.');
  }finally{transport.close();}
 }
-module.exports={recipients,validateEmail,sendGridEmail};
+module.exports={recipients,validateEmail,sendGridEmail,validateContent,content,buildGridDraft};

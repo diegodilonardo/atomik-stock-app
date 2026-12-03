@@ -19,3 +19,21 @@ test('errores SMTP no exponen credenciales y el límite impide envío',async()=>
  await assert.rejects(sendGridEmail({},grid,env,()=>({sendMail:async()=>{throw Error('secret password');},close(){}})),e=>!e.message.includes('secret')&&e.message.includes('No se pudo confirmar'));
  await assert.rejects(sendGridEmail({},grid,{...env,SMTP_MAX_ATTACHMENT_MB:0.000001},()=>{throw Error('No debe conectar');}),/tamaño máximo/);
 });
+test('contenido personalizado valida límites y conserva valores por defecto',()=>{
+ const {validateContent,content}=require('../src/services/grid-email');
+ assert.deepEqual(validateContent({emailSubject:' Lista nueva ',emailBody:'Hola\nAdjunto lista.'}),{subject:'Lista nueva',text:'Hola\nAdjunto lista.'});
+ assert.throws(()=>validateContent({emailSubject:'Hola\r\nBcc: a@example.com'}));
+ assert.throws(()=>validateContent({emailBody:'a'.repeat(20001)}));
+ const value=content({NOMBRE:'Empresa'},{NAME:'Calzado',EXPORT_PATH:__filename,EMAIL_SUBJECT:'Nuevo asunto',EMAIL_BODY:'Nuevo mensaje'});
+ assert.equal(value.subject,'Nuevo asunto');assert.equal(value.text,'Nuevo mensaje');
+});
+test('descarga EML como borrador con destinatarios y adjunto sin SMTP',async()=>{
+ const {buildGridDraft}=require('../src/services/grid-email');
+ const message=await buildGridDraft({NOMBRE:'Empresa'},{NAME:'Calzado',EXPORT_PATH:__filename,EXPORT_STATUS:'SUCCESS',EMAIL_RECIPIENTS:'a@example.com;b@example.com',EMAIL_SUBJECT:'Lista nueva',EMAIL_BODY:'Hola, adjunto lista.'},'remitente@example.com');
+ const text=message.toString();
+ assert.match(text,/X-Unsent: 1/i);assert.match(text,/Subject: Lista nueva/);
+ assert.match(text,/Bcc: a@example.com, b@example.com/);
+ assert.match(text,/Content-Disposition: attachment/);
+ assert.match(text,/Hola, adjunto lista/);
+ await assert.rejects(buildGridDraft({}, {EXPORT_STATUS:'ERROR'}),/Generá/);
+});

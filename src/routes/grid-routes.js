@@ -11,6 +11,7 @@ router.put('/:id/schedule', requireRole('ADMIN'), async (req, res, next) => {
   try {
 
     const email=require('../services/grid-email').validateEmail(req.body);
+    const content=require('../services/grid-email').validateContent(req.body);
     if (!Number.isInteger(req.body.version)) throw invalid('Version invalida');
     const result = await withCompanyLock(req.user.companyId, async () => {
       const grid=await getGrid(req.user.companyId, req.params.id);
@@ -20,9 +21,10 @@ router.put('/:id/schedule', requireRole('ADMIN'), async (req, res, next) => {
         .input('version', sql.Int, req.body.version).input('user', sql.Int, req.user.id)
         .input('enabled', sql.Bit, schedule.enabled).input('time', sql.Char(5), schedule.time)
         .input('path', sql.NVarChar(400), schedule.path)
+        .input('subject',sql.NVarChar(250),content.subject).input('body',sql.NVarChar(sql.MAX),content.text)
         .input('directory',sql.NVarChar(400),schedule.directory||null)
         .input('emailEnabled',sql.Bit,email.enabled).input('recipients',sql.NVarChar(4000),email.recipients)
-        .query(`UPDATE dbo.STOCK_GRIDS SET EXPORT_STATUS=CASE WHEN ISNULL(EXPORT_PATH,'')<>ISNULL(@path,'') THEN NULL ELSE EXPORT_STATUS END,EXPORT_ENABLED=@enabled,EXPORT_TIME=@time,EXPORT_PATH=@path,EXPORT_DIRECTORY=@directory,EMAIL_ENABLED=@emailEnabled,EMAIL_RECIPIENTS=@recipients,
+        .query(`UPDATE dbo.STOCK_GRIDS SET EXPORT_STATUS=CASE WHEN ISNULL(EXPORT_PATH,'')<>ISNULL(@path,'') THEN NULL ELSE EXPORT_STATUS END,EXPORT_ENABLED=@enabled,EXPORT_TIME=@time,EXPORT_PATH=@path,EXPORT_DIRECTORY=@directory,EMAIL_ENABLED=@emailEnabled,EMAIL_RECIPIENTS=@recipients,EMAIL_SUBJECT=@subject,EMAIL_BODY=@body,
           UPDATED_BY=@user,UPDATED_AT=SYSDATETIME(),VERSION=VERSION+1
           OUTPUT INSERTED.* WHERE ID_EMPRESA=@company AND ID_GRID=@id AND ACTIVE=1 AND VERSION=@version`);
     });
@@ -36,6 +38,18 @@ router.put('/:id/schedule', requireRole('ADMIN'), async (req, res, next) => {
 
 for(const action of ['generate','email'])router.post('/:id/'+action,requireRole('ADMIN'),async(req,res,next)=>{
  try{res.json(await require('../services/grid-manual-actions').runGridAction(req.user.companyId,req.params.id,req.body.version,action));}catch(error){next(error);}
+});
+router.post('/:id/email-draft',requireRole('ADMIN'),async(req,res,next)=>{
+ try{
+  const message=await withCompanyLock(req.user.companyId,async()=>{
+   const grid=await getGrid(req.user.companyId,req.params.id);
+   if(grid.VERSION!==req.body.version)throw Object.assign(new Error('La grilla cambió. Volvé a seleccionarla.'),{status:409});
+   const company=await require('../services/company-service').getCompany(req.user.companyId);
+   const smtp=await require('../services/smtp-settings').publicSettings(req.user.companyId);
+   return require('../services/grid-email').buildGridDraft(company,grid,smtp.from);
+  });
+  res.set('Content-Type','message/rfc822').set('Content-Disposition','attachment; filename="Grilla-'+Number(req.params.id)+'.eml"').send(message);
+ }catch(error){next(error);}
 });
 router.get('/', async (req, res, next) => {
   try {

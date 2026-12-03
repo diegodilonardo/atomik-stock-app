@@ -1027,6 +1027,7 @@ $('#archiveGrid').addEventListener('click', async () => {
 
 let manualGridBusy=false;
 function renderSchedule() {
+  $('#downloadGridEmail').disabled=manualGridBusy||selectedGrid?.EXPORT_STATUS!=='SUCCESS';
   $('#generateGridNow').disabled=manualGridBusy||!selectedGrid?.EXPORT_PATH;
   $('#emailGridNow').disabled=manualGridBusy||selectedGrid?.EXPORT_STATUS!=='SUCCESS'||!selectedGrid?.EMAIL_RECIPIENTS;
   $('#scheduleSummary').textContent = !selectedGrid ? 'Sin grilla seleccionada'
@@ -1040,6 +1041,8 @@ function renderSchedule() {
   $('#exportPath').value = selectedGrid?.EXPORT_DIRECTORY || selectedGrid?.EXPORT_PATH || '';
   $('#gridEmailEnabled').checked=Boolean(selectedGrid?.EMAIL_ENABLED);
   $('#gridEmailRecipients').value=selectedGrid?.EMAIL_RECIPIENTS||'';
+  $('#gridEmailSubject').value=selectedGrid?.EMAIL_SUBJECT||'';
+  $('#gridEmailBody').value=selectedGrid?.EMAIL_BODY||'';
   $('#gridEmailStatus').textContent=selectedGrid?.EMAIL_STATUS==='SENT'?'Último correo aceptado por el servidor: '+dateTime(selectedGrid.EMAIL_SENT_AT):selectedGrid?.EMAIL_STATUS==='ERROR'?'Excel generado. Correo no confirmado: '+selectedGrid.EMAIL_ERROR:'El envío usa el SMTP de esta empresa y los destinatarios guardados. El envío automático requiere exportación diaria activa.';
 
   const status = selectedGrid?.EXPORT_STATUS;
@@ -1074,6 +1077,19 @@ for(const [button,action] of [['generateGridNow','generate'],['emailGridNow','em
   }finally{manualGridBusy=false;$('#saveSchedule').disabled=false;renderSchedule();}
  });
 }
+
+$('#downloadGridEmail').addEventListener('click',async()=>{
+ if(manualGridBusy||!selectedGrid)return;
+ const grid=selectedGrid;manualGridBusy=true;$('#downloadGridEmail').disabled=true;$('#generateGridNow').disabled=true;$('#emailGridNow').disabled=true;
+ $('#manualGridStatus').textContent='Preparando correo con el Excel adjunto…';
+ try{
+  const response=await fetch('/api/grids/'+grid.ID_GRID+'/email-draft',{method:'POST',headers:{'Content-Type':'application/json',...(viewCompanyId?{'X-Company-ID':viewCompanyId}:{})},body:JSON.stringify({version:grid.VERSION})});
+  if(!response.ok){const result=await response.json();throw new Error(result.error||'No se pudo descargar el correo');}
+  const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Grilla-'+grid.ID_GRID+'.eml';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  $('#manualGridStatus').textContent='Correo descargado. Abrilo en tu cliente para revisarlo y enviarlo. No se envió desde la aplicación.';
+ }catch(error){$('#manualGridStatus').textContent=error.message;toast(error.message,true);}
+ finally{manualGridBusy=false;renderSchedule();}
+});
 $('#saveSchedule').addEventListener('click', async () => {
 
   if (!selectedGrid) return;
@@ -1088,7 +1104,7 @@ $('#saveSchedule').addEventListener('click', async () => {
 
       version: selectedGrid.VERSION, enabled: $('#exportEnabled').checked,
 
-      time: $('#exportTime').value, path: $('#exportPath').value.trim(), emailEnabled:$('#gridEmailEnabled').checked,emailRecipients:$('#gridEmailRecipients').value
+      time: $('#exportTime').value, path: $('#exportPath').value.trim(), emailEnabled:$('#gridEmailEnabled').checked,emailRecipients:$('#gridEmailRecipients').value,emailSubject:$('#gridEmailSubject').value,emailBody:$('#gridEmailBody').value
 
     }) });
 
