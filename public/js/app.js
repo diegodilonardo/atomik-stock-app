@@ -1025,7 +1025,10 @@ $('#archiveGrid').addEventListener('click', async () => {
 
 });
 
+let manualGridBusy=false;
 function renderSchedule() {
+  $('#generateGridNow').disabled=manualGridBusy||!selectedGrid?.EXPORT_PATH;
+  $('#emailGridNow').disabled=manualGridBusy||selectedGrid?.EXPORT_STATUS!=='SUCCESS'||!selectedGrid?.EMAIL_RECIPIENTS;
   $('#scheduleSummary').textContent = !selectedGrid ? 'Sin grilla seleccionada'
     : selectedGrid.EXPORT_ENABLED ? `Activa · Todos los días a las ${selectedGrid.EXPORT_TIME} · Hora de Argentina` : 'Desactivada';
 
@@ -1037,7 +1040,7 @@ function renderSchedule() {
   $('#exportPath').value = selectedGrid?.EXPORT_DIRECTORY || selectedGrid?.EXPORT_PATH || '';
   $('#gridEmailEnabled').checked=Boolean(selectedGrid?.EMAIL_ENABLED);
   $('#gridEmailRecipients').value=selectedGrid?.EMAIL_RECIPIENTS||'';
-  $('#gridEmailStatus').textContent=selectedGrid?.EMAIL_STATUS==='SENT'?'Último correo aceptado por el servidor: '+dateTime(selectedGrid.EMAIL_SENT_AT):selectedGrid?.EMAIL_STATUS==='ERROR'?'Excel generado. Correo no confirmado: '+selectedGrid.EMAIL_ERROR:'El envío requiere SMTP configurado en el servidor y exportación diaria activa.';
+  $('#gridEmailStatus').textContent=selectedGrid?.EMAIL_STATUS==='SENT'?'Último correo aceptado por el servidor: '+dateTime(selectedGrid.EMAIL_SENT_AT):selectedGrid?.EMAIL_STATUS==='ERROR'?'Excel generado. Correo no confirmado: '+selectedGrid.EMAIL_ERROR:'El envío usa el SMTP de esta empresa y los destinatarios guardados. El envío automático requiere exportación diaria activa.';
 
   const status = selectedGrid?.EXPORT_STATUS;
 
@@ -1053,6 +1056,24 @@ function renderSchedule() {
 
 }
 
+
+for(const [button,action] of [['generateGridNow','generate'],['emailGridNow','email']]){
+ $(`#${button}`).addEventListener('click',async()=>{
+  if(manualGridBusy||!selectedGrid)return;
+  const grid=selectedGrid;
+  if(action==='email'&&!confirm('¿Enviar el último Excel generado de «'+grid.NAME+'» a '+grid.EMAIL_RECIPIENTS+'? Si ya se envió, recibirán otra copia.'))return;
+  manualGridBusy=true;$('#generateGridNow').disabled=true;$('#emailGridNow').disabled=true;$('#saveSchedule').disabled=true;
+  $('#manualGridStatus').textContent=action==='generate'?'Generando Excel en el servidor… Mantené esta página abierta.':'Enviando correo… Esperá la confirmación antes de volver a enviarlo.';
+  try{
+   const result=await api('/api/grids/'+grid.ID_GRID+'/'+action,{method:'POST',body:JSON.stringify({version:grid.VERSION})});
+   if(selectedGrid?.ID_GRID===grid.ID_GRID){selectedGrid=result.grid;renderSchedule();$('#manualGridStatus').textContent=result.message;}
+   toast(result.message,!result.ok);
+  }catch(error){
+   const message=action==='email'?'No se pudo confirmar el envío. Revisá su estado y recepción antes de reintentar. '+error.message:error.message;
+   $('#manualGridStatus').textContent=message;toast(message,true);
+  }finally{manualGridBusy=false;$('#saveSchedule').disabled=false;renderSchedule();}
+ });
+}
 $('#saveSchedule').addEventListener('click', async () => {
 
   if (!selectedGrid) return;

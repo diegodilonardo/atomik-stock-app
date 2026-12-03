@@ -137,6 +137,9 @@
           <label>Destinatarios<textarea id="gridEmailRecipients" rows="3" maxlength="4000" placeholder="ventas@empresa.com; vendedor@empresa.com"></textarea></label>
           <p>Separá las direcciones con punto y coma o una por línea. Los destinatarios se envían en copia oculta. Confirmá con Guardar programación.</p>
           <p id="gridEmailStatus" role="status"></p></section>
+          <div class="grid-controls"><button id="generateGridNow" type="button" class="primary">Generar ahora</button><button id="emailGridNow" type="button" class="secondary">Enviar correo ahora</button></div>
+          <p>Estas acciones usan la configuración guardada y no cambian el horario del cron. Generar ahora guarda el Excel sin enviar correo. Enviar correo ahora adjunta el último Excel generado correctamente; también permite reenviarlo.</p>
+          <p id="manualGridStatus" role="status" aria-live="polite"></p>
           <p id="scheduleStatus" role="status">Guardá o seleccioná una grilla para programarla.</p>
         </fieldset>
         </details>
