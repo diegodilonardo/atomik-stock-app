@@ -21,7 +21,7 @@ function validateSchedule(body, grid) {
     if(!win.isAbsolute(value)||(!/^[A-Za-z]:\\/.test(value)&&!value.startsWith('\\\\')))throw invalid('Indicá una carpeta completa de Windows o de red.');
     directory=win.normalize(value);
     let name=String(grid.NAME||'Grilla').replace(/[<>:"/\\|?*\x00-\x1f]/g,'-').replace(/[. ]+$/,'').slice(0,120)||'Grilla';
-    value=win.join(directory,name+' - '+grid.ID_GRID+'.xlsx');
+    value=win.join(directory,name+'.xlsx');
   }
   try { path = normalizeFile(value); } catch (error) { throw invalid(error.message); }
   if (!/\.xlsx$/i.test(path)) throw invalid('La ruta debe terminar en .xlsx');
