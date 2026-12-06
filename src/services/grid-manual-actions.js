@@ -14,6 +14,7 @@ async function runGridAction(companyId,gridId,version,action){
    await request().query("UPDATE dbo.STOCK_GRIDS SET EXPORT_STATUS='RUNNING',EXPORT_ERROR=NULL,EXPORT_FINISHED_AT=NULL WHERE ID_GRID=@id AND ID_EMPRESA=@company");
    let error=null;
    try{
+    await require('./grid-scheduler').refreshExportPath(pool,grid);
     const {data}=await require('./stock-rules').queryStock(company,grid.rules);
     await require('./excel-service').replaceSharedExcel({...company,EXCEL_PATH:grid.EXPORT_PATH},data,grid.rules.excelColumns);
    }catch(e){error=String(e.message).slice(0,2000);}

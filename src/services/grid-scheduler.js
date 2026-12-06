@@ -28,6 +28,18 @@ function validateSchedule(body, grid) {
   return { enabled: true, time: body.time, path, ...(directory?{directory}:{}) };
 }
 
+async function refreshExportPath(pool, grid) {
+  if (!grid.EXPORT_DIRECTORY) return;
+  const {path} = validateSchedule({enabled:true,time:'00:00',path:grid.EXPORT_DIRECTORY},grid);
+  if (path === grid.EXPORT_PATH) return;
+  await pool.request().input('id',sql.Int,grid.ID_GRID).input('company',sql.Int,grid.ID_EMPRESA)
+    .input('path',sql.NVarChar(400),path)
+    .query(`UPDATE dbo.STOCK_GRIDS SET EXPORT_PATH=@path,EXPORT_STATUS=NULL
+      WHERE ID_GRID=@id AND ID_EMPRESA=@company`);
+  grid.EXPORT_PATH=path;
+  grid.EXPORT_STATUS=null;
+}
+
 function localClock(now) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
     timeZone: TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
@@ -53,6 +65,7 @@ async function runScheduledExports(now = new Date()) {
         if (!claim.recordset.length) return;
         let error = null;
         try {
+          await refreshExportPath(pool,grid);
           const { data } = await queryStock(company, grid.rules);
           await replaceSharedExcel({ ...company, EXCEL_PATH: grid.EXPORT_PATH }, data, grid.rules.excelColumns);
         } catch (failure) { error = String(failure.message).slice(0, 2000); }
@@ -80,4 +93,4 @@ function startGridScheduler() {
   cron.schedule('* * * * *', run, { timezone: TIMEZONE, noOverlap: true });
   run();
 }
-module.exports = { validateSchedule, localClock, runScheduledExports, startGridScheduler };
+module.exports = { validateSchedule, refreshExportPath, localClock, runScheduledExports, startGridScheduler };

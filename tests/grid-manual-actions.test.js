@@ -3,6 +3,7 @@ function harness(status='SUCCESS'){
  const calls=[],queries=[],grid={ID_GRID:4,ID_EMPRESA:2,VERSION:3,EXPORT_PATH:'C:\\Grillas\\test.xlsx',EXPORT_STATUS:status,EMAIL_ENABLED:false,rules:{excelColumns:['model']},EMAIL_RECIPIENTS:'test@example.com'};
  const pool={request:()=>({input(){return this;},async query(q){queries.push(q);}})};
  const mocks={
+ './grid-scheduler':{refreshExportPath:async()=>{}},
  '../db/pool':{sql:{Int:1,NVarChar:()=>1},getPool:async()=>pool},
  './daily-job':{withCompanyLock:async(id,work)=>{assert.equal(id,2);return work();}},
  './grid-service':{getGrid:async(id)=>{assert.equal(id,2);return grid;}},

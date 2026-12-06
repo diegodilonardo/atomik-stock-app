@@ -1,6 +1,22 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { localClock, validateSchedule } = require('../src/services/grid-scheduler');
+const { refreshExportPath } = require('../src/services/grid-scheduler');
+test('actualiza la ruta antigua antes de generar y conserva rutas completas personalizadas',async()=>{
+ const grid={ID_GRID:9,ID_EMPRESA:3000,NAME:'Montagne L94',EXPORT_DIRECTORY:'C:\\Grillas',EXPORT_PATH:'C:\\Grillas\\Montagne L94 - 9.xlsx',EXPORT_STATUS:'SUCCESS'};
+ const inputs={},queries=[];
+ const pool={request:()=>({input(name,type,value){inputs[name]=value;return this;},async query(sql){queries.push(sql);}})};
+ await refreshExportPath(pool,grid);
+ assert.equal(grid.EXPORT_PATH,'C:\\Grillas\\Montagne L94.xlsx');
+ assert.equal(grid.EXPORT_STATUS,null);
+ assert.equal(inputs.path,grid.EXPORT_PATH);
+ assert.equal(inputs.company,3000);
+ await refreshExportPath(pool,grid);
+ const custom={EXPORT_PATH:'C:\\Grillas\\manual - 9.xlsx'};
+ await refreshExportPath(pool,custom);
+ assert.equal(custom.EXPORT_PATH,'C:\\Grillas\\manual - 9.xlsx');
+ assert.equal(queries.length,1);
+});
 test('horarios de exportacion en Argentina y validacion de destino', () => {
   assert.deepEqual(localClock(new Date('2026-09-22T02:30:00Z')), { date: '2026-09-21', time: '23:30' });
   assert.deepEqual(validateSchedule({ enabled: false }), { enabled: false, time: null, path: null });
