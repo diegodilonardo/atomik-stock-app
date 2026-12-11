@@ -81,11 +81,12 @@
           <div class="filter-field"><span>Año</span><div id="yearFilter"></div></div>
           <div class="filter-field"><span>Temporada</span><div id="seasonFilter"></div></div>
           <div class="filter-field"><span>Tipo producto</span><div id="levelFilter"></div></div>
-          <label>Accionado<select id="actionedFilter"><option value="">Todos</option><option value="confirmed">Accionados confirmados</option><option value="possible">Posibles accionados</option><option value="unconfirmed">Sin confirmar como accionado</option></select></label>
+          <label>Clasificación<select id="actionedFilter"><option value="">Todos</option><option value="pending">Pendientes de clasificar</option><option value="modules">Pasados a módulos</option><option value="confirmed">Pasados a accionado</option><option value="classified">Todos los clasificados</option><option value="possible">Posibles accionados</option><option value="unconfirmed">Sin confirmar como accionado</option></select></label>
           <label class="stock-positive"><input id="positiveStock" type="checkbox">Solo stock mayor que 0</label>
           <button id="clearFilters" class="secondary" type="button">Limpiar filtros</button>
           <small>Los totales superiores responden a Año, Temporada, Rubro, Licencia y Marca. Sin selección, muestran toda la empresa. Los demás filtros se aplican solo a la tabla.</small>
           <small>Filas en ámbar: posible accionado porque el precio mayorista es menor que el precio base. Ambos precios se muestran por par; la clasificación se confirma manualmente.</small>
+          <small>Para revisar módulos, elegí «Pendientes de clasificar»: al asignarlos desaparecen de esa vista. Consultalos luego en «Pasados a módulos» o «Pasados a accionado». Esta clasificación aplica a módulos (nivel 950); los sueltos mantienen su tipo de producto.</small>
         </div>
         <div class="toolbar">
           <div class="search"><span>⌕</span><input id="searchInput" maxlength="200" aria-label="Buscar por año, modelo, color o código" placeholder="Ej.: 26 emmet blanco" title="Combiná año, modelo, color o código en cualquier orden. Separá con espacios o comas."></div>

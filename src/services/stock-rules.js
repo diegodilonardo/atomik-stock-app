@@ -29,7 +29,7 @@ function normalizeRules(input = {}, strict = false) {
   if (!['', 'MODULOS', 'ACCIONADO', 'SUELTOS'].includes(result.type)) throw invalid('Clasificacion invalida');
   if (input.search !== undefined && (typeof input.search !== 'string' || input.search.length > 200)) throw invalid('Busqueda invalida');
   result.actioned = input.actioned ?? '';
-  if (!['', 'confirmed', 'possible', 'unconfirmed'].includes(result.actioned)) throw invalid('Filtro accionado invalido');
+  if (!['', 'confirmed', 'possible', 'unconfirmed', 'pending', 'modules', 'classified'].includes(result.actioned)) throw invalid('Filtro de clasificación inválido');
   result.search = (input.search || '').trim();
   if (![undefined, false, true, 'false', 'true', '0', '1'].includes(input.positiveStock)) throw invalid('Regla de stock invalida');
   result.positiveStock = [true, 'true', '1'].includes(input.positiveStock);
@@ -62,6 +62,9 @@ const FROM_WHERE = `FROM dbo.STOCK_CURRENT S
     AND (@seasons=N'[]' OR S.COD_TEM IN (SELECT value FROM OPENJSON(@seasons)))
     AND (@levels=N'[]' OR S.NIVEL IN (SELECT CONVERT(INT,value) FROM OPENJSON(@levels)))
     AND (@actioned='' OR (@actioned='confirmed' AND (${CLASSIFICATION})='ACCIONADO')
+      OR (@actioned='pending' AND S.NIVEL=950 AND C.COD_ALFA IS NULL)
+      OR (@actioned='modules' AND S.NIVEL=950 AND C.CLASSIFICATION='MODULOS')
+      OR (@actioned='classified' AND S.NIVEL=950 AND C.CLASSIFICATION IN ('MODULOS','ACCIONADO'))
       OR (@actioned='unconfirmed' AND (${CLASSIFICATION})<>'ACCIONADO')
       OR (@actioned='possible' AND (${CLASSIFICATION})<>'ACCIONADO' AND S.PARES>0 AND COALESCE(P.PRECIO,S.PRECIO)<COALESCE(P.P_BAS,S.P_BAS)))
     AND (@positiveStock=0 OR S.STOCK>0)

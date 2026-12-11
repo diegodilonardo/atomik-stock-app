@@ -540,6 +540,7 @@ async function changeClassification(classification) {
 
     codAlfas.forEach(code => selectedProducts.delete(code)); updateSelection();
 
+    state.page = 1;
     toast(`${codAlfas.length} producto(s) actualizado(s).`); await loadStock();
 
   } catch (error) { toast(error.message, true); }
@@ -843,7 +844,7 @@ function renderGridState() {
     }
     if (rules.priceList) { const list = JSON.parse(rules.priceList); parts.push('Lista: ' + list[0]); parts.push('Versión: ' + list[1]); }
     if (rules.type) parts.push('Vista: ' + rules.type);
-    if (rules.actioned) parts.push('Accionado: ' + ({confirmed:'Confirmados',possible:'Posibles',unconfirmed:'Sin confirmar'}[rules.actioned] || rules.actioned));
+    if (rules.actioned) parts.push('Clasificación: ' + ({confirmed:'Pasados a accionado',modules:'Pasados a módulos',pending:'Pendientes de clasificar',classified:'Todos los clasificados',possible:'Posibles accionados',unconfirmed:'Sin confirmar como accionado'}[rules.actioned] || rules.actioned));
     if (rules.positiveStock) parts.push('Stock: Mayor que 0');
     if (rules.search) parts.push('Búsqueda: ' + rules.search);
   }
