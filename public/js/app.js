@@ -155,6 +155,8 @@ async function showApp() {
   document.body.classList.toggle('is-consultation', state.user.role !== 'ADMIN');
   $('#fashionButton').classList.toggle('hidden', !state.user.fashionEnabled);
   $('#fashionButton').href = '/moda.html' + (viewCompanyId ? '?company=' + encodeURIComponent(viewCompanyId) : '');
+  $('#meliButton').classList.toggle('hidden', String(state.user.companyCode) !== '0');
+  $('#meliButton').href = '/meli.html' + (viewCompanyId ? '?company=' + encodeURIComponent(viewCompanyId) : '');
 
   $$('.admin-only').forEach((element) => element.classList.toggle('hidden', state.user.role !== 'ADMIN'));
 

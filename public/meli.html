@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oferta Mercado Libre</title><link rel="stylesheet" href="/css/styles.css"><link rel="stylesheet" href="/css/theme.css"></head>
+<body><main>
+<header class="topbar"><div><p class="eyebrow">ATOMIK · PRODUCTOS SUELTOS</p><h1>Oferta Mercado Libre</h1></div><a id="back" class="secondary button" href="/">Volver a stock</a></header>
+<p>Convertí los productos pedidos en una oferta por modelo, color y talle, sin cantidades ni duplicados.</p>
+<section class="grid-manager"><h2>1. Cargar archivos</h2>
+<div class="grid-controls"><label>Pedido de la grilla (.xlsx, hasta 80 MB)<input id="order" type="file" accept=".xlsx"></label><label>Plantilla vigente de Mercado Libre (.xlsx, hasta 10 MB)<input id="template" type="file" accept=".xlsx"></label><label>Lista para los coeficientes (opcional)<input id="list" maxlength="30" placeholder="Vacío: coeficientes de Todas las listas"></label></div>
+<p>El pedido debe tener MODULOS, ACCIONADO o SUELTOS en formato de lista, con CODIGO ALFA y PEDIDO. Se usa la relación del FTP para desarmar los módulos.</p>
+<button id="preview" class="primary">Revisar productos</button><p id="status" role="status" aria-live="polite"></p></section>
+<section id="review" class="grid-manager hidden"><h2>2. Revisar la oferta</h2><p id="totals"></p><ul id="errors"></ul>
+<p><strong>La oferta requiere completar datos en Excel antes de subirla.</strong> Incluimos SKU, marca, EAN, NCM, modelo, género, talle, color y precios. Quedan pendientes la guía de talles, fotos por URL, medidas y peso del paquete, IVA y demás datos obligatorios de la plantilla. Las fotos de red no se publican automáticamente.</p>
+<div class="table-wrap"><table><thead><tr><th>SKU</th><th>Modelo</th><th>Color</th><th>Talle</th><th>EAN</th><th>Costo sin impuestos</th><th>Precio público</th><th>Revisión</th></tr></thead><tbody id="rows"></tbody></table></div>
+<label><input type="checkbox" id="ack"> Entiendo que debo completar los campos pendientes en Excel antes de subir la oferta.</label><p><button id="download" class="primary" disabled>Descargar oferta para completar</button></p></section>
+</main><script src="/js/meli.js" defer></script></body></html>

@@ -1,0 +1,43 @@
+const express=require('express'),crypto=require('node:crypto');
+const service=require('../services/meli-offer');
+const {sql,getPool}=require('../db/pool');
+const router=express.Router(),sessions=new Map();
+const fail=message=>Object.assign(new Error(message),{status:400});
+router.use((req,res,next)=>String(req.company.CODIGO)==='0'?next():res.status(403).json({error:'Esta exportación está disponible para ATOMIK.'}));
+function session(req){
+  const item=sessions.get(req.params.token);
+  if(!item||item.expires<Date.now()||item.user!==req.user.id||item.company!==req.company.ID_EMPRESA)throw fail('La revisión venció. Volvé a cargar los archivos.');
+  return item;
+}
+router.post('/preview',express.raw({type:'application/octet-stream',limit:'80mb'}),async(req,res,next)=>{
+  try{
+    for(const [key,item] of sessions)if(item.expires<Date.now()||item.user===req.user.id)sessions.delete(key);
+    if(sessions.size>=10)throw fail('Hay muchas revisiones en curso. Intentá nuevamente en unos minutos.');
+    const orders=await service.readOrder(req.body);
+    const sources=await service.readSources(req.company);
+    const master=await require('../services/fashion-master').loadMaster(false,req.company);
+    const pool=await getPool();
+    const factors=await pool.request().input('company',sql.Int,req.company.ID_EMPRESA).query('SELECT * FROM dbo.COMPANY_PRICE_FACTORS WHERE ID_EMPRESA=@company');
+    const list=String(req.query.list||'').trim();
+    if(list.length>30)throw fail('Lista inválida.');
+    const preview=service.prepareProducts(orders,sources,master.products,req.company,factors.recordset,list);
+    const token=crypto.randomUUID();
+    sessions.set(token,{user:req.user.id,company:req.company.ID_EMPRESA,expires:Date.now()+20*60000,preview});
+    res.json({token,...preview,rows:preview.rows.map(({cells,...row})=>row)});
+  }catch(e){next(e);}
+});
+router.post('/:token/template',express.raw({type:'application/octet-stream',limit:'10mb'}),async(req,res,next)=>{
+  try{
+    const item=session(req);
+    if(item.preview.errors.length||!item.preview.rows.length)throw fail('Corregí los problemas de relación o maestro antes de descargar para no omitir productos.');
+    item.buffer=await service.buildOffer(req.body,item.preview);
+    res.json({ready:true});
+  }catch(e){next(e);}
+});
+router.get('/:token/download',(req,res,next)=>{
+  try{const item=session(req);if(!item.buffer)throw fail('Cargá la plantilla primero.');
+    res.setHeader('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition','attachment; filename="Oferta-Mercado-Libre.xlsx"');res.send(item.buffer);
+  }catch(e){next(e);}
+});
+module.exports=router;
