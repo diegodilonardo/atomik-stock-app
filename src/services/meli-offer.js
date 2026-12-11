@@ -109,7 +109,6 @@ function prepareProducts(orders,sources,products,company,factors,list='') {
     const child=['KIDS','YOUTH','INFANTIL','BEBE'].includes(norm(p.EDAD));
     const gender=norm(p.SEXO)==='FEM'?(child?'Niñas':'Mujer'):norm(p.SEXO)==='MAS'?(child?'Niños':'Hombre'):(child?'Sin género infantil':'Sin género');
     const title=`${p.DGRUPO||'Calzado'} ${p.DMARCA||'ATOMIK'} ${p.DMODC}`;
-    if(!['ZAPATILLA','ZAPATILLAS'].includes(norm(p.DGRUPO)))issues.push('Confirmar que corresponde a la categoría Zapatillas de la plantilla');
     if(title.length>60)issues.push('Título supera 60 caracteres');
     rows.push({code,quantity,model:p.DMODC,color:p.DCOLORC,size:p.TALLC,ean,cost,publicPrice,issues,
       cells:{'MAIN-TITLE':title,'MAIN-VENDOR_SKU':code,'SIZE_CHART-BRAND':p.DMARCA||'ATOMIK','VARIATIONS-GTIN':issues.some(x=>x.startsWith('EAN'))?'':ean,
