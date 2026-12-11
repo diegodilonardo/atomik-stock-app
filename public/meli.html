@@ -9,6 +9,14 @@
 <button id="preview" class="primary">Revisar productos</button><p id="status" role="status" aria-live="polite"></p></section>
 <section id="review" class="grid-manager hidden"><h2>2. Revisar la oferta</h2><p id="totals"></p><ul id="errors"></ul>
 <p><strong>La oferta requiere completar datos en Excel antes de subirla.</strong> Incluimos SKU, marca, EAN, NCM, modelo, género, talle, color y precios. Quedan pendientes la guía de talles, fotos por URL, medidas y peso del paquete, IVA y demás datos obligatorios de la plantilla. Las fotos de red no se publican automáticamente.</p>
+<div class="grid-controls">
+<label>Estado<select id="reviewState"><option value="all">Todos los productos</option><option value="issues">Con observaciones</option><option value="ok">Sin observaciones</option></select></label>
+<label>Tipo de observación<select id="reviewIssue"><option value="">Todas las observaciones</option></select></label>
+<label>Buscar producto<input id="reviewSearch" type="search" placeholder="SKU, modelo, color, talle o EAN"></label>
+<button id="clearReviewFilters" class="secondary" type="button">Limpiar filtros</button>
+</div>
+<p id="reviewCount" role="status" aria-live="polite"></p>
+<p>Estos filtros solo cambian la vista de revisión. La descarga incluye todos los productos de la oferta.</p>
 <div class="table-wrap"><table><thead><tr><th>SKU</th><th>Modelo</th><th>Color</th><th>Talle</th><th>EAN</th><th>Costo sin impuestos</th><th>Precio público</th><th>Revisión</th></tr></thead><tbody id="rows"></tbody></table></div>
 <label><input type="checkbox" id="ack"> Entiendo que debo completar los campos pendientes en Excel antes de subir la oferta.</label><p><button id="download" class="primary" disabled>Descargar oferta para completar</button></p></section>
 </main><script src="/js/meli.js" defer></script></body></html>
