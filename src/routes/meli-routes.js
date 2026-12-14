@@ -22,19 +22,18 @@ function session(req){
   return item;
 }
 router.get('/history',async(req,res)=>res.json(await history.list(req)));
-function openReview(req,res,{preview,op,buffer,date,saved=true}){
+function openReview(req,res,{preview,op,buffer,date}){
     for(const [key,item] of sessions)if(item.expires<Date.now()||item.user===req.user.id)sessions.delete(key);
     if(sessions.size>=10)throw fail('Hay muchas revisiones en curso. Intentá nuevamente en unos minutos.');
 
   const token=crypto.randomUUID();
-  sessions.set(token,{user:req.user.id,company:req.company.ID_EMPRESA,expires:Date.now()+20*60000,preview,op,buffer,saved});
+  sessions.set(token,{user:req.user.id,company:req.company.ID_EMPRESA,expires:Date.now()+20*60000,preview,op,buffer,exported:Boolean(buffer)});
   res.set('Cache-Control','no-store').json({token,...preview,rows:preview.rows.map(({cells,...row})=>row),
-    ready:Boolean(buffer),saved,date,order:op.order,list:op.list});
+    ready:Boolean(buffer),date,order:op.order,list:op.list});
 }
 router.post('/history/:id/restore',async(req,res)=>{
   const result=await history.restore(req,req.params.id);
   openReview(req,res,result);
-  await history.record(result.op,'RESTORED');
 });
 router.post('/preview',express.raw({type:'application/octet-stream',limit:'80mb'}),async(req,res,next)=>{
   const op=history.operation(req);
@@ -48,9 +47,8 @@ router.post('/preview',express.raw({type:'application/octet-stream',limit:'80mb'
     if(list.length>30)throw fail('Lista inválida.');
     const preview=service.prepareProducts(orders,sources,master.products,req.company,factors.recordset,list,current(req.company));
     Object.assign(op,{products:preview.rows.length,pairs:preview.totalPairs,pending:preview.rows.filter(r=>r.issues.length).length});
-    const saved=await history.record(op,preview.errors.length?'BLOCKED':'REVIEW',preview.errors.join(' · '),{preview});
-    openReview(req,res,{op,preview,saved});
-  }catch(e){await history.record(op,'ERROR',e.status===400?e.message:'Error al procesar el pedido');next(e);}
+    openReview(req,res,{op,preview});
+  }catch(e){next(e);}
 });
 router.post('/:token/template',express.raw({type:'application/octet-stream',limit:'10mb'}),async(req,res,next)=>{
   let item;
@@ -59,17 +57,26 @@ router.post('/:token/template',express.raw({type:'application/octet-stream',limi
     if(item.preview.errors.length||!item.preview.rows.length)throw fail('Corregí los problemas de relación o maestro antes de descargar para no omitir productos.');
     if(item.buffer)throw fail("Ya existe una oferta para esta revisión.");
     item.buffer=await service.buildOffer(req.body,item.preview);
-    const saved=await history.record(item.op,'GENERATED',null,{buffer:item.buffer});
-    res.json({ready:true,saved:saved&&item.saved});
-  }catch(e){await history.record(item?.op,'ERROR',e.status===400?e.message:'Error al generar el Excel');next(e);}
+    res.json({ready:true});
+  }catch(e){next(e);}
 });
 router.get('/:token/download',(req,res,next)=>{
   try{const item=session(req);if(!item.buffer)throw fail('Cargá la plantilla primero.');
     res.setHeader('Cache-Control','no-store');
-    res.once('finish',()=>{if(req.method==='GET'&&res.statusCode===200)void history.record(item.op,'DELIVERED');});
-    res.once('close',()=>{if(!res.writableFinished)void history.record(item.op,'ERROR','Descarga interrumpida');});
+    res.once('finish',()=>{
+      if(req.method!=='GET'||res.statusCode!==200||item.exported||item.saving)return;
+      item.saving=history.record(item).then(saved=>{
+        item.exported=saved;
+        item.saving=null;
+      });
+    });
     res.setHeader('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition','attachment; filename="Oferta-Mercado-Libre.xlsx"');res.send(item.buffer);
   }catch(e){next(e);}
+});
+router.get('/:token/export-status',async(req,res)=>{
+  const item=session(req);
+  await item.saving;
+  res.set('Cache-Control','no-store').json({saved:item.exported});
 });
 module.exports=router;
