@@ -1,5 +1,6 @@
 const express=require('express'),crypto=require('node:crypto');
 const service=require('../services/meli-offer');
+const history=require('../services/meli-history');
 const {fields,settings}=require('../services/meli-settings');
 const current=company=>settings(company.MELI_SETTINGS?JSON.parse(company.MELI_SETTINGS):null);
 const {sql,getPool}=require('../db/pool');
@@ -20,7 +21,9 @@ function session(req){
   if(!item||item.expires<Date.now()||item.user!==req.user.id||item.company!==req.company.ID_EMPRESA)throw fail('La revisión venció. Volvé a cargar los archivos.');
   return item;
 }
+router.get('/history',async(req,res)=>res.json(await history.list(req)));
 router.post('/preview',express.raw({type:'application/octet-stream',limit:'80mb'}),async(req,res,next)=>{
+  const op=history.operation(req);
   try{
     for(const [key,item] of sessions)if(item.expires<Date.now()||item.user===req.user.id)sessions.delete(key);
     if(sessions.size>=10)throw fail('Hay muchas revisiones en curso. Intentá nuevamente en unos minutos.');
@@ -33,20 +36,27 @@ router.post('/preview',express.raw({type:'application/octet-stream',limit:'80mb'
     if(list.length>30)throw fail('Lista inválida.');
     const preview=service.prepareProducts(orders,sources,master.products,req.company,factors.recordset,list,current(req.company));
     const token=crypto.randomUUID();
-    sessions.set(token,{user:req.user.id,company:req.company.ID_EMPRESA,expires:Date.now()+20*60000,preview});
+    Object.assign(op,{products:preview.rows.length,pairs:preview.totalPairs,pending:preview.rows.filter(r=>r.issues.length).length});
+    await history.record(op,preview.errors.length?'BLOCKED':'REVIEW',preview.errors.join(' · '));
+    sessions.set(token,{user:req.user.id,company:req.company.ID_EMPRESA,expires:Date.now()+20*60000,preview,op});
     res.json({token,...preview,rows:preview.rows.map(({cells,...row})=>row)});
-  }catch(e){next(e);}
+  }catch(e){await history.record(op,'ERROR',e.status===400?e.message:'Error al procesar el pedido');next(e);}
 });
 router.post('/:token/template',express.raw({type:'application/octet-stream',limit:'10mb'}),async(req,res,next)=>{
+  let item;
   try{
-    const item=session(req);
+    item=session(req);
     if(item.preview.errors.length||!item.preview.rows.length)throw fail('Corregí los problemas de relación o maestro antes de descargar para no omitir productos.');
     item.buffer=await service.buildOffer(req.body,item.preview);
+    await history.record(item.op,'GENERATED');
     res.json({ready:true});
-  }catch(e){next(e);}
+  }catch(e){await history.record(item?.op,'ERROR',e.status===400?e.message:'Error al generar el Excel');next(e);}
 });
 router.get('/:token/download',(req,res,next)=>{
   try{const item=session(req);if(!item.buffer)throw fail('Cargá la plantilla primero.');
+    res.setHeader('Cache-Control','no-store');
+    res.once('finish',()=>{if(req.method==='GET'&&res.statusCode===200)void history.record(item.op,'DELIVERED');});
+    res.once('close',()=>{if(!res.writableFinished)void history.record(item.op,'ERROR','Descarga interrumpida');});
     res.setHeader('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition','attachment; filename="Oferta-Mercado-Libre.xlsx"');res.send(item.buffer);
   }catch(e){next(e);}

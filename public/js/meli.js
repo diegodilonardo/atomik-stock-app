@@ -28,6 +28,36 @@
  $('#reviewSearch').addEventListener('input',renderRows);
  $('#clearReviewFilters').addEventListener('click',()=>{$('#reviewState').value='all';$('#reviewIssue').value='';$('#reviewSearch').value='';renderRows();});
  async function request(url,options={}){const res=await fetch('/api/meli'+url,{...options,headers:{...headers,...options.headers}});if(!res.ok){let e;try{e=await res.json();}catch{}throw new Error(e?.error||'No se pudo procesar la solicitud.');}return res;}
+ let historyPage=1,historyRequest=0;
+ const actions={REVIEW:'Pedido revisado',BLOCKED:'Revisión bloqueada',GENERATED:'Excel generado',DELIVERED:'Excel enviado al navegador',ERROR:'Error'};
+ async function showHistory(page=1){
+   if(!$('#meliHistory').open)return;
+   const id=++historyRequest;
+   $('#historyStatus').textContent='Consultando movimientos…';
+   try{
+     const data=await(await request('/history?page='+page,{cache:'no-store'})).json();
+     if(id!==historyRequest)return;
+     historyPage=page;
+     $('#historyRows').replaceChildren(...data.rows.map(row=>{
+       const tr=document.createElement('tr');
+       const date=new Date(row.CREATED_AT).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'});
+       for(const value of [date,row.ID_OPERATION.slice(0,8),row.USERNAME,actions[row.ACTION_NAME]||row.ACTION_NAME,
+         row.ORDER_FILE,row.TEMPLATE_FILE,row.PRICE_LIST||'General',row.PRODUCTS,row.PAIRS,row.PENDING,row.DETAIL]){
+         const td=document.createElement('td');td.textContent=value==null||value===''?'—':value;tr.append(td);
+       }
+       tr.cells[1].title=row.ID_OPERATION;
+       tr.lastChild.style.cssText='white-space:normal;min-width:180px;overflow-wrap:anywhere';
+       return tr;
+     }));
+     $('#historyStatus').textContent=data.rows.length?'':'Todavía no hay movimientos registrados.';
+     $('#historyPage').textContent='Página '+page;
+     $('#historyPrev').disabled=page===1;$('#historyNext').disabled=!data.more;
+   }catch(e){if(id===historyRequest)$('#historyStatus').textContent=e.message;}
+ }
+ $('#meliHistory').addEventListener('toggle',()=>showHistory());
+ $('#historyRefresh').onclick=()=>showHistory();
+ $('#historyPrev').onclick=()=>showHistory(historyPage-1);
+ $('#historyNext').onclick=()=>showHistory(historyPage+1);
  let dirty=false,saving=false;
  function controls(){ $('#preview').disabled=busy||dirty||saving;$('#download').disabled=busy||!valid||!$('#ack').checked;for(const id of ['order','template','list'])$('#'+id).disabled=busy;for(const field of $('#settingsForm').elements)field.disabled=busy||saving||!editable; }
  let editable=false;
@@ -70,7 +100,7 @@
    if(order.size>80*1024*1024||template.size>10*1024*1024){$('#status').textContent='Los archivos superan el tamaño permitido.';return;}
    busy=true;controls();$('#status').textContent='Leyendo pedido y fuentes del FTP…';
    try{
-    const data=await(await request('/preview?list='+encodeURIComponent($('#list').value.trim()),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:order})).json();token=data.token;
+    const data=await(await request('/preview?list='+encodeURIComponent($('#list').value.trim()),{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Order-File':encodeURIComponent(order.name),'X-Template-File':encodeURIComponent(template.name)},body:order})).json();token=data.token;
     $('#totals').textContent=`${data.rows.length} productos sueltos únicos. Control del desarme: ${data.totalPairs} pares (no se exportan las cantidades).`;
     $('#errors').replaceChildren(...data.errors.map(error=>{const li=document.createElement('li');li.textContent=error;return li;}));
     reviewRows=data.rows;
@@ -84,7 +114,7 @@
     }
     const pending=data.rows.filter(r=>r.issues.length).length;
     $('#status').textContent=valid?`Revisión lista. ${pending} productos con datos pendientes. Los EAN o precios no resueltos quedan vacíos para completar en Excel.`:'Hay problemas de desarme o maestro que corregir antes de exportar.';
-   }catch(e){$('#status').textContent=e.message;}finally{busy=false;controls();}
+   }catch(e){$('#status').textContent=e.message;}finally{busy=false;controls();showHistory();}
  });
- $('#download').addEventListener('click',async()=>{busy=true;controls();try{const response=await request('/'+token+'/download');const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');a.href=url;a.download='Oferta-Mercado-Libre.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}catch(e){$('#status').textContent=e.message;}finally{busy=false;controls();}});
+ $('#download').addEventListener('click',async()=>{busy=true;controls();try{const response=await request('/'+token+'/download');const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');a.href=url;a.download='Oferta-Mercado-Libre.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}catch(e){$('#status').textContent=e.message;}finally{busy=false;controls();showHistory();}});
 })();
