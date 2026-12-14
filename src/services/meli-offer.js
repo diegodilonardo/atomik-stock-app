@@ -64,7 +64,8 @@ async function readOrder(buffer) {
   if(!orders.length)throw invalid('No hay productos con PEDIDO mayor a cero en el archivo.');
   return orders;
 }
-function prepareProducts(orders,sources,products,company,factors,list='') {
+const {settings,offerFields}=require('./meli-settings');
+function prepareProducts(orders,sources,products,company,factors,list='',config=settings()) {
   const relation=relations(sources.relation),masters=new Map(),catalog=new Map(products.map(p=>[norm(p.COD_ALFA),p]));
   const errors=[],selected=new Map();
   for(const r of lines(sources.master)){
@@ -123,7 +124,7 @@ function prepareProducts(orders,sources,products,company,factors,list='') {
     const title=`${p.DGRUPO||'Calzado'} ${p.DMARCA||'ATOMIK'} ${p.DMODC}`;
     if(title.length>60)issues.push('Título supera 60 caracteres');
     rows.push({code,quantity,model:p.DMODC,color:p.DCOLORC,size:p.TALLC,ean,cost,publicPrice,issues,
-      cells:{'MAIN-TITLE':title,'MAIN-VENDOR_SKU':code,'SIZE_CHART-BRAND':p.DMARCA||'ATOMIK','VARIATIONS-GTIN':issues.some(x=>x.startsWith('EAN'))?'':ean,
+      cells:{...offerFields(config,p),'MAIN-TITLE':title,'MAIN-VENDOR_SKU':code,'SIZE_CHART-BRAND':p.DMARCA||'ATOMIK','VARIATIONS-GTIN':issues.some(x=>x.startsWith('EAN'))?'':ean,
         'TAX-NCM':'1111.11.11','BUYING_TERMS-UNIT_PRICE':cost,'BUYING_TERMS-SUGGESTED_RETAIL_PRICE':publicPrice,
         'SIZE_CHART-MODEL':p.DMODC,'SIZE_CHART-GENDER':gender,'SIZE_CHART-SIZE':String(p.TALLC),'VARIATIONS-COLOR':p.DCOLORC}});
   }
@@ -146,7 +147,7 @@ async function buildOffer(template,preview){
     const col=columns.get(key);if(!col)continue;
     const cell=sheet.getCell(i+8,col);cell.value=value;
     if(['MAIN-VENDOR_SKU','VARIATIONS-GTIN','TAX-NCM','SIZE_CHART-SIZE'].includes(key))cell.numFmt='@';
-    if(key.startsWith('BUYING_TERMS-')&&typeof value==='number')cell.numFmt='0.00';
+    if(['BUYING_TERMS-UNIT_PRICE','BUYING_TERMS-SUGGESTED_RETAIL_PRICE'].includes(key))cell.numFmt='0.00';
   }});
   return Buffer.from(await book.xlsx.writeBuffer());
 }

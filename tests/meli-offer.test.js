@@ -41,3 +41,13 @@ test('elige el precio de la curva de origen y detecta conflictos entre módulos 
  assert.equal(run().publicPrice,null);
  assert.match(run().issues[0],/distintos/);
 });
+test('personaliza los datos MELI y arma una descripción distinta por variante',()=>{
+ const {settings,offerFields}=require('../src/services/meli-settings');
+ const config=settings({...settings(),'VARIATIONS-PACKAGE_WEIGHT':1.2,'TECH-DESCRIPTION':'{modelo} - {color}'});
+ const first=offerFields(config,product);
+ assert.equal(first['TECH-DESCRIPTION'],'MODELO - NEGRO');
+ assert.equal(first['VARIATIONS-PACKAGE_WEIGHT'],1.2);
+ assert.equal(offerFields(config,{...product,DCOLORC:'AZUL'})['TECH-DESCRIPTION'],'MODELO - AZUL');
+ assert.throws(()=>settings({...config,'BUYING_TERMS-ORDER_MULTIPLE':0.5}),{status:400});
+ assert.throws(()=>settings({...config,'TECH-DESCRIPTION':'{desconocido}'}),{status:400});
+});

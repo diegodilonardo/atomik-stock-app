@@ -28,7 +28,39 @@
  $('#reviewSearch').addEventListener('input',renderRows);
  $('#clearReviewFilters').addEventListener('click',()=>{$('#reviewState').value='all';$('#reviewIssue').value='';$('#reviewSearch').value='';renderRows();});
  async function request(url,options={}){const res=await fetch('/api/meli'+url,{...options,headers:{...headers,...options.headers}});if(!res.ok){let e;try{e=await res.json();}catch{}throw new Error(e?.error||'No se pudo procesar la solicitud.');}return res;}
- function controls(){ $('#preview').disabled=busy;$('#download').disabled=busy||!valid||!$('#ack').checked;for(const id of ['order','template','list'])$('#'+id).disabled=busy; }
+ let dirty=false,saving=false;
+ function controls(){ $('#preview').disabled=busy||dirty||saving;$('#download').disabled=busy||!valid||!$('#ack').checked;for(const id of ['order','template','list'])$('#'+id).disabled=busy;for(const field of $('#settingsForm').elements)field.disabled=busy||saving||!editable; }
+ let editable=false;
+ async function loadSettings(){
+   const data=await (await request('/settings')).json();
+   editable=data.editable;
+   for(const [key,label,initial,options] of data.fields){
+     const container=document.createElement('label'),input=document.createElement(options?'select':'input');
+     if(options)for(const option of options)input.add(new Option(option,option));
+     if(typeof initial==='number'){input.type='number';input.step=key.startsWith('BUYING_TERMS')?'1':'any';input.min=key.startsWith('BUYING_TERMS')?'1':'0';}
+     if(key==='TECH-DESCRIPTION'){container.style.gridColumn='1 / -1';input.maxLength=1000;}
+     input.required=true;input.name=key;input.value=data.values[key];container.append(label,input);$('#settingsFields').append(container);
+   }
+   $('#saveSettings').hidden=!editable;
+   if(!editable)$('#settingsStatus').textContent='Solo los administradores pueden modificar estos valores.';
+   controls();
+ }
+ $('#settingsForm').addEventListener('input',()=>{
+   dirty=true;reset();$('#settingsStatus').textContent='Cambios sin guardar.';
+   $('#status').textContent='Guardá la configuración antes de revisar la oferta.';
+ });
+ $('#settingsForm').addEventListener('submit',async event=>{
+   event.preventDefault();if(!editable||busy||saving)return;
+   const values={};
+   for(const field of $('#settingsForm').elements)if(field.name)values[field.name]=field.type==='number'?field.valueAsNumber:field.value;
+   saving=true;controls();
+   try{
+     await request('/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({values})});
+     dirty=false;reset();$('#settingsStatus').textContent='Configuración guardada para ATOMIK.';
+     $('#status').textContent='Presioná Revisar productos para aplicar los valores guardados.';
+   }catch(e){$('#settingsStatus').textContent=e.message;}finally{saving=false;controls();}
+ });
+ loadSettings().catch(e=>{$('#offerSettings').open=true;$('#settingsStatus').textContent=e.message;});
  function reset(){token=null;valid=false;$('#review').classList.add('hidden');$('#ack').checked=false;controls();}
  for(const id of ['order','template','list'])$('#'+id).addEventListener('change',reset);
  $('#ack').addEventListener('change',controls);
