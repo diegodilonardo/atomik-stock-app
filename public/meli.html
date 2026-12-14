@@ -5,10 +5,10 @@
 <p>Convertí los productos pedidos en una oferta por modelo, color y talle, sin cantidades ni duplicados.</p>
 <details class="grid-manager" id="meliHistory">
 <summary><strong>Historial de movimientos · Grilla Stock MELI</strong></summary>
-<p>Los movimientos de un mismo pedido comparten un número de operación. La descarga indica que el servidor envió el Excel al navegador.</p>
+<p>Los movimientos de un mismo pedido comparten un número de operación. Recuperar abre la revisión original y permite descargar el Excel si se generó. Los movimientos sin detalle guardado figuran como “Solo registro”.</p>
 <div class="grid-controls"><button type="button" class="secondary" id="historyRefresh">Actualizar historial</button>
 <span id="historyStatus" role="status"></span></div>
-<div class="table-wrap"><table><thead><tr><th>Fecha y hora (Argentina)</th><th>Operación</th><th>Usuario</th><th>Movimiento</th><th>Pedido</th><th>Plantilla</th><th>Lista</th><th>Productos</th><th>Pares</th><th>Con observaciones</th><th>Detalle</th></tr></thead><tbody id="historyRows"></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Fecha y hora (Argentina)</th><th>Operación</th><th>Revisión</th><th>Usuario</th><th>Movimiento</th><th>Pedido</th><th>Plantilla</th><th>Lista</th><th>Productos</th><th>Pares</th><th>Con observaciones</th><th>Detalle</th></tr></thead><tbody id="historyRows"></tbody></table></div>
 <div class="pagination"><button type="button" class="secondary" id="historyPrev" disabled>Anterior</button><span id="historyPage"></span><button type="button" class="secondary" id="historyNext" disabled>Siguiente</button></div>
 </details>
 <details class="grid-manager" id="offerSettings">
@@ -16,6 +16,7 @@
 <form id="settingsForm">
 <div class="grid-controls" id="settingsFields" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))"></div>
 <p>La descripción se arma para cada producto. Podés combinar texto con {grupo}, {modelo}, {marca} y {color}.</p>
+<h3>Guías de talles por género</h3><p>División fija en Predeterminado. Ingresá los ID de Mercado Libre para cada género. Los campos vacíos quedan pendientes en la oferta.</p><div id="guideFields" class="grid-controls"></div>
 <button class="primary" id="saveSettings" hidden>Guardar configuración</button>
 <span id="settingsStatus" role="status"></span>
 </form></details>
@@ -23,8 +24,8 @@
 <div class="grid-controls"><label>Pedido de la grilla (.xlsx, hasta 80 MB)<input id="order" type="file" accept=".xlsx"></label><label>Plantilla vigente de Mercado Libre (.xlsx, hasta 10 MB)<input id="template" type="file" accept=".xlsx"></label><label>Lista para los coeficientes (opcional)<input id="list" maxlength="30" placeholder="Vacío: coeficientes de Todas las listas"></label></div>
 <p>El pedido debe tener MODULOS, ACCIONADO o SUELTOS en formato de lista, con CODIGO ALFA y PEDIDO. Se usa la relación del FTP para desarmar los módulos.</p>
 <button id="preview" class="primary">Revisar productos</button><p id="status" role="status" aria-live="polite"></p></section>
-<section id="review" class="grid-manager hidden"><h2>2. Revisar la oferta</h2><p id="totals"></p><ul id="errors"></ul>
-<p><strong>Antes de subir la oferta</strong>, completá en Excel la división, la guía de talles, las fotos por URL y cualquier otro dato obligatorio pendiente.</p>
+<section id="review" class="grid-manager hidden"><h2>2. Revisar la oferta</h2><p id="snapshotInfo" role="status"></p><p id="totals"></p><ul id="errors"></ul>
+<p><strong>Antes de subir la oferta</strong>, completá en Excel las guías pendientes, las fotos por URL y cualquier otro dato obligatorio pendiente.</p>
 <div class="grid-controls">
 <label>Estado<select id="reviewState"><option value="all">Todos los productos</option><option value="issues">Con observaciones</option><option value="ok">Sin observaciones</option></select></label>
 <label>Tipo de observación<select id="reviewIssue"><option value="">Todas las observaciones</option></select></label>
@@ -33,6 +34,6 @@
 </div>
 <p id="reviewCount" role="status" aria-live="polite"></p>
 <p>Estos filtros solo cambian la vista de revisión. La descarga incluye todos los productos de la oferta.</p>
-<div class="table-wrap"><table><thead><tr><th>SKU</th><th>Modelo</th><th>Color</th><th>Talle</th><th>EAN</th><th>Costo sin impuestos</th><th>Precio público</th><th>Revisión</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>SKU</th><th>Modelo</th><th>Color</th><th>Talle</th><th>Género</th><th>ID guía</th><th>EAN</th><th>Costo sin impuestos</th><th>Precio público</th><th>Revisión</th></tr></thead><tbody id="rows"></tbody></table></div>
 <label><input type="checkbox" id="ack"> Entiendo que debo completar los campos pendientes en Excel antes de subir la oferta.</label><p><button id="download" class="primary" disabled>Descargar oferta para completar</button></p></section>
 </main><script src="/js/meli.js" defer></script></body></html>

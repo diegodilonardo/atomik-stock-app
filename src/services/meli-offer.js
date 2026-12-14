@@ -119,12 +119,14 @@ function prepareProducts(orders,sources,products,company,factors,list='',config=
       const priced=applyFashionPrices([{...p,PRECIO:publicPrice,PARES:1,NIVEL:900,LISTA:list}],company,factors)[0];
       cost=Math.round(publicPrice/priced.PUBLIC_PRICE_FACTOR*100)/100;
     }
-    const child=['KIDS','YOUTH','INFANTIL','BEBE'].includes(norm(p.EDAD));
-    const gender=norm(p.SEXO)==='FEM'?(child?'Niñas':'Mujer'):norm(p.SEXO)==='MAS'?(child?'Niños':'Hombre'):(child?'Sin género infantil':'Sin género');
+    const configured=offerFields(config,p);
+    const gender=configured['SIZE_CHART-GENDER'],guide=configured['SIZE_CHART-SIZE_GRID_ID'];
+    if(!gender)issues.push('Revisar sexo o edad en el maestro');
+    else if(!guide)issues.push('Falta guía de talles para '+gender);
     const title=`${p.DGRUPO||'Calzado'} ${p.DMARCA||'ATOMIK'} ${p.DMODC}`;
     if(title.length>60)issues.push('Título supera 60 caracteres');
-    rows.push({code,quantity,model:p.DMODC,color:p.DCOLORC,size:p.TALLC,ean,cost,publicPrice,issues,
-      cells:{...offerFields(config,p),'MAIN-TITLE':title,'MAIN-VENDOR_SKU':code,'SIZE_CHART-BRAND':p.DMARCA||'ATOMIK','VARIATIONS-GTIN':issues.some(x=>x.startsWith('EAN'))?'':ean,
+    rows.push({code,quantity,model:p.DMODC,color:p.DCOLORC,size:p.TALLC,gender,guide,ean,cost,publicPrice,issues,
+      cells:{...configured,'MAIN-TITLE':title,'MAIN-VENDOR_SKU':code,'SIZE_CHART-BRAND':p.DMARCA||'ATOMIK','VARIATIONS-GTIN':issues.some(x=>x.startsWith('EAN'))?'':ean,
         'TAX-NCM':'1111.11.11','BUYING_TERMS-UNIT_PRICE':cost,'BUYING_TERMS-SUGGESTED_RETAIL_PRICE':publicPrice,
         'SIZE_CHART-MODEL':p.DMODC,'SIZE_CHART-GENDER':gender,'SIZE_CHART-SIZE':String(p.TALLC),'VARIATIONS-COLOR':p.DCOLORC}});
   }
@@ -146,7 +148,7 @@ async function buildOffer(template,preview){
   preview.rows.forEach((row,i)=>{for(const [key,value] of Object.entries(row.cells)){
     const col=columns.get(key);if(!col)continue;
     const cell=sheet.getCell(i+8,col);cell.value=value;
-    if(['MAIN-VENDOR_SKU','VARIATIONS-GTIN','TAX-NCM','SIZE_CHART-SIZE'].includes(key))cell.numFmt='@';
+    if(['MAIN-VENDOR_SKU','VARIATIONS-GTIN','TAX-NCM','SIZE_CHART-SIZE','SIZE_CHART-SIZE_GRID_ID'].includes(key))cell.numFmt='@';
     if(['BUYING_TERMS-UNIT_PRICE','BUYING_TERMS-SUGGESTED_RETAIL_PRICE'].includes(key))cell.numFmt='0.00';
   }});
   return Buffer.from(await book.xlsx.writeBuffer());

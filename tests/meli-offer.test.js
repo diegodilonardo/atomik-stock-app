@@ -25,7 +25,7 @@ test('lee cantidades ingresadas, no stock ni totales, y conserva la plantilla si
  const book=new Excel.Workbook(),sheet=book.addWorksheet('Zapatillas');
  sheet.getRow(1).values=['MAIN-VENDOR_SKU','VARIATIONS-GTIN','BUYING_TERMS-UNIT_PRICE','TAX-NCM','MAIN-BRANCH_ID'];sheet.getCell('E8').value='Seleccionar';sheet.getCell('E9').value='Seleccionar';book.addWorksheet('extra info',{state:'hidden'}).getCell('A1').value='metadata';
  const output=new Excel.Workbook();await output.xlsx.load(await buildOffer(await book.xlsx.writeBuffer(),preview));
- assert.equal(output.getWorksheet('Zapatillas').getCell('E8').value,'Seleccionar');
+ assert.equal(output.getWorksheet('Zapatillas').getCell('E8').value,'Predeterminado');
  sheet.getCell('A8').value='SKU existente';
  await assert.rejects(buildOffer(await book.xlsx.writeBuffer(),preview),/ya contiene productos/);
  assert.equal(output.getWorksheet('Zapatillas').getCell('A8').value,'S1');assert.equal(output.getWorksheet('Zapatillas').getCell('C8').value,50);assert.equal(output.getWorksheet('Zapatillas').getCell('A9').value,null);assert.equal(output.getWorksheet('extra info').getCell('A1').value,'metadata');
@@ -50,4 +50,18 @@ test('personaliza los datos MELI y arma una descripción distinta por variante',
  assert.equal(offerFields(config,{...product,DCOLORC:'AZUL'})['TECH-DESCRIPTION'],'MODELO - AZUL');
  assert.throws(()=>settings({...config,'BUYING_TERMS-ORDER_MULTIPLE':0.5}),{status:400});
  assert.throws(()=>settings({...config,'TECH-DESCRIPTION':'{desconocido}'}),{status:400});
+});
+test('MELI asigna división, género y guía conservando los ceros del ID',()=>{
+ const {settings,offerFields}=require('../src/services/meli-settings');
+ const config=settings({...settings(),guides:{Hombre:'00123','Sin género infantil':'456'}});
+ const adult=offerFields(config,product);
+ assert.equal(adult['MAIN-BRANCH_ID'],'Predeterminado');
+ assert.equal(adult['SIZE_CHART-SIZE_GRID_ID'],'00123');
+ for(const EDAD of ['BABY','KIDS','JUNIOR','YOUTH','TEEN']){
+  const child=offerFields(config,{SEXO:'UNI',EDAD});
+  assert.equal(child['SIZE_CHART-GENDER'],'Sin género infantil');
+  assert.equal(child['SIZE_CHART-SIZE_GRID_ID'],'456');
+ }
+ assert.equal(offerFields(config,{SEXO:'MAS',EDAD:''})['SIZE_CHART-SIZE_GRID_ID'],'');
+ assert.equal(offerFields(config,{SEXO:'FEM',EDAD:'KIDS'})['SIZE_CHART-GENDER'],'Niñas');
 });
