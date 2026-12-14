@@ -77,7 +77,10 @@ function prepareProducts(orders,sources,products,company,factors,list='') {
     const key=[r[0],r[2],r[4],r[13]].map(norm).join('|');
     if(!prices.has(key))prices.set(key,[]);prices.get(key).push(r);
   }
-  function add(code,qty){
+  const origins=new Map();
+  function add(code,qty,parent=null){
+    if(!origins.has(code))origins.set(code,new Set());
+    origins.get(code).add(parent);
     const total=(selected.get(code)||0)+qty;
     if(!Number.isSafeInteger(total)||total<=0)throw invalid(`Cantidad fuera de rango para ${code}.`);
     selected.set(code,total);
@@ -88,7 +91,7 @@ function prepareProducts(orders,sources,products,company,factors,list='') {
     if(!rel||rel.errors.length||!rel.items.size){errors.push(`${order.code}: ${rel?.errors.join(', ')||'sin relación de sueltos'}`);continue;}
     const pairs=[...rel.items.values()].reduce((a,b)=>a+b,0);
     if(order.pairs>0&&pairs!==order.pairs){errors.push(`${order.code}: la relación suma ${pairs} pares y el pedido indica ${order.pairs}.`);continue;}
-    for(const [code,qty] of rel.items)add(code,qty*order.quantity);
+    for(const [code,qty] of rel.items)add(code,qty*order.quantity,order.code);
   }
   const rows=[];
   for(const [code,quantity] of selected){
@@ -96,11 +99,20 @@ function prepareProducts(orders,sources,products,company,factors,list='') {
     if(!p||Number(p.NIVEL)!==900){errors.push(`${code}: no se encontró un suelto en el maestro de moda.`);continue;}
     const eans=masters.get(code),ean=eans?.size===1?[...eans][0]:'';
     if(!ean||!/^\d{8}$|^\d{12,14}$/.test(ean))issues.push('EAN ausente, ambiguo o inválido');
-    const candidates=prices.get([p.COD_ANIO,p.MODC,p.DCOD_TEM,p.DCOLORC].map(norm).join('|'))||[];
-    const values=new Set(candidates.map(r=>r[10].trim()?Number(r[10]):NaN));
+    const values=new Set();
+    for(const origin of origins.get(code)){
+      const parent=catalog.get(origin);
+      const source=parent||p;
+      const candidates=prices.get([source.COD_ANIO,source.MODC,source.DCOD_TEM,source.DCOLORC].map(norm).join('|'))||[];
+      const matches=parent && norm(parent.TALLC)
+        ? candidates.filter(r=>norm(r[1])===norm(parent.TALLC))
+        : candidates;
+      if(!matches.length)values.add(NaN);
+      for(const r of matches)values.add(r[10].trim()?Number(r[10]):NaN);
+    }
     const candidatePrice=values.size===1?[...values][0]:null;
     const publicPrice=Number.isFinite(candidatePrice)&&candidatePrice>0?candidatePrice:null;
-    if(publicPrice===null||!Number.isFinite(publicPrice)||publicPrice<=0)issues.push('Precio público ausente, ambiguo o cero');
+    if(publicPrice===null)issues.push(values.has(NaN)?'Falta precio público para la combinación solicitada':values.size>1?'Precios públicos distintos para el mismo SKU':'Precio público cero o inválido');
     let cost=null;
     if(publicPrice>0){
       const priced=applyFashionPrices([{...p,PRECIO:publicPrice,PARES:1,NIVEL:900,LISTA:list}],company,factors)[0];
@@ -125,8 +137,11 @@ async function buildOffer(template,preview){
   const columns=new Map();sheet.getRow(1).eachCell(c=>columns.set(c.text,c.col));
   for(const key of ['MAIN-VENDOR_SKU','VARIATIONS-GTIN','BUYING_TERMS-UNIT_PRICE','TAX-NCM'])if(!columns.has(key))throw invalid(`Falta la columna ${key} en la plantilla.`);
   if(preview.rows.length>sheet.rowCount-7)throw invalid('La cantidad de productos supera las filas disponibles de la plantilla.');
-  // Keep all template sheets, styles and validations. Only replace product input values.
-  for(let r=8;r<=sheet.rowCount;r++)for(const col of columns.values())sheet.getCell(r,col).value=null;
+  // Preserve the template's dropdown prompts and other unmapped fields.
+  for(let r=8;r<=sheet.rowCount;r++){
+    if(sheet.getCell(r,columns.get('MAIN-VENDOR_SKU')).value)
+      throw invalid('La plantilla ya contiene productos. Elegí una plantilla vacía para evitar mezclar ofertas.');
+  }
   preview.rows.forEach((row,i)=>{for(const [key,value] of Object.entries(row.cells)){
     const col=columns.get(key);if(!col)continue;
     const cell=sheet.getCell(i+8,col);cell.value=value;

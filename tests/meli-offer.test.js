@@ -23,7 +23,21 @@ test('lee cantidades ingresadas, no stock ni totales, y conserva la plantilla si
  const orders=await readOrder(await input.xlsx.writeBuffer());assert.equal(orders[0].quantity,3);
  const preview=prepareProducts(orders,sources,[product],{PUBLIC_PRICE_FACTOR:2},[]);
  const book=new Excel.Workbook(),sheet=book.addWorksheet('Zapatillas');
- sheet.getRow(1).values=['MAIN-VENDOR_SKU','VARIATIONS-GTIN','BUYING_TERMS-UNIT_PRICE','TAX-NCM'];sheet.getCell('A8').value='placeholder';sheet.getCell('A9').value='placeholder';book.addWorksheet('extra info',{state:'hidden'}).getCell('A1').value='metadata';
+ sheet.getRow(1).values=['MAIN-VENDOR_SKU','VARIATIONS-GTIN','BUYING_TERMS-UNIT_PRICE','TAX-NCM','MAIN-BRANCH_ID'];sheet.getCell('E8').value='Seleccionar';sheet.getCell('E9').value='Seleccionar';book.addWorksheet('extra info',{state:'hidden'}).getCell('A1').value='metadata';
  const output=new Excel.Workbook();await output.xlsx.load(await buildOffer(await book.xlsx.writeBuffer(),preview));
+ assert.equal(output.getWorksheet('Zapatillas').getCell('E8').value,'Seleccionar');
+ sheet.getCell('A8').value='SKU existente';
+ await assert.rejects(buildOffer(await book.xlsx.writeBuffer(),preview),/ya contiene productos/);
  assert.equal(output.getWorksheet('Zapatillas').getCell('A8').value,'S1');assert.equal(output.getWorksheet('Zapatillas').getCell('C8').value,50);assert.equal(output.getWorksheet('Zapatillas').getCell('A9').value,null);assert.equal(output.getWorksheet('extra info').getCell('A1').value,'metadata');
+});
+test('elige el precio de la curva de origen y detecta conflictos entre módulos del mismo suelto',()=>{
+ const catalog=[{...product,DCOLORC:'NEGR'},...['M1','M2'].map((code,i)=>({...product,COD_ALFA:code,NIVEL:950,TALLC:i?'XX':'YG'}))];
+ const files={...sources,prices:sources.prices+'\n'+sources.prices.replace('|XX|','|YG|').replace('|100|CALZADO','|200|CALZADO')};
+ const orders=[{code:'M1',module:true,pairs:2,quantity:1}];
+ const run=()=>prepareProducts(orders,files,catalog,{PUBLIC_PRICE_FACTOR:2},[]).rows[0];
+ assert.equal(run().publicPrice,200);
+ assert.equal(run().cost,100);
+ orders.push({code:'M2',module:true,pairs:1,quantity:1});
+ assert.equal(run().publicPrice,null);
+ assert.match(run().issues[0],/distintos/);
 });
