@@ -166,13 +166,19 @@
       <header><div><p class="eyebrow">ADMINISTRACIÓN</p><h2 id="usersTitle">Usuarios</h2></div><button id="closeUsers" class="icon-button" aria-label="Cerrar">×</button></header>
       <p id="userCompanyAssignment" class="muted"></p>
       <form id="userForm" class="user-form">
-        <label id="newUserCompanyField" class="hidden">Empresa asignada<select id="newUserCompany"></select></label>
+        <label id="newUserCompanyField" class="hidden">Empresa inicial<select id="newUserCompany"></select></label>
         <label>Usuario<input id="newUsername" required maxlength="80"></label>
         <label>Nombre completo<input id="newFullName" required maxlength="150"></label>
         <label>Contraseña<input id="newPassword" type="password" required minlength="8"></label>
         <label>Rol<select id="newRole"><option value="CONSULTA">Consulta</option><option value="ADMIN">Administrador</option></select></label>
-        <button class="primary" type="submit">Crear usuario</button>
-        <button id="cancelUserEdit" class="secondary hidden" type="button">Cancelar edición</button>
+        <fieldset id="companyAccess" class="hidden"><legend>Empresas habilitadas</legend>
+          <div id="companyChecks"></div>
+          <small>La empresa inicial siempre queda marcada. El rol se aplica a todas las empresas elegidas.</small>
+        </fieldset>
+        <div class="user-actions">
+          <button class="primary" type="submit">Crear usuario</button>
+          <button id="cancelUserEdit" class="secondary hidden" type="button">Cancelar edición</button>
+        </div>
       </form>
       <form id="changePasswordForm" class="hidden" autocomplete="off">
         <h3 id="passwordUserTitle">Cambiar contraseña</h3>

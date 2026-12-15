@@ -14,7 +14,7 @@ async function authenticate(req, res, next) {
   try {
     const pool = await getPool();
     const result = await pool.request().input('id', sql.Int, req.user.id).input('company', sql.Int, req.user.companyId)
-      .query(`SELECT U.USERNAME,U.ROLE,U.FULL_NAME,U.IS_SUPERADMIN,E.* FROM dbo.USERS U JOIN dbo.EMPRESAS E ON E.ID_EMPRESA=U.ID_EMPRESA
+      .query(`SELECT U.USERNAME,U.ROLE,U.FULL_NAME,U.IS_SUPERADMIN,U.EXTRA_COMPANIES,E.* FROM dbo.USERS U JOIN dbo.EMPRESAS E ON E.ID_EMPRESA=U.ID_EMPRESA
         WHERE U.ID_USER=@id AND U.ID_EMPRESA=@company AND U.ACTIVE=1 AND E.ACTIVE=1`);
     const company = result.recordset[0];
     if (!company) return res.status(401).json({ error: 'Usuario o empresa inactivos' });
@@ -28,8 +28,8 @@ async function authenticate(req, res, next) {
     req.user.homeCompanyId = company.ID_EMPRESA;
     const selected = req.get('X-Company-ID') || req.query.viewCompanyId;
     if (selected !== undefined && String(selected) !== String(company.ID_EMPRESA)) {
-      if (!req.user.isSuperAdmin) return res.status(403).json({ error: 'No tiene acceso a otra empresa' });
       const selectedId = Number(selected);
+      if (!req.user.isSuperAdmin && !JSON.parse(company.EXTRA_COMPANIES || '[]').includes(selectedId)) return res.status(403).json({ error: 'No tiene acceso a otra empresa' });
       if (!Number.isInteger(selectedId) || selectedId < 1 || selectedId > 2147483647) return res.status(400).json({ error: 'Empresa invalida' });
       const target = await pool.request().input('id', sql.Int, selectedId)
         .query('SELECT * FROM dbo.EMPRESAS WHERE ID_EMPRESA=@id AND ACTIVE=1');

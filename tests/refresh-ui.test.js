@@ -65,9 +65,12 @@ test('superadministrador puede elegir la empresa al crear un usuario', async () 
   await vm.runInContext('loadUsers()', h.context);
   assert.match(h.element('#newUserCompany').innerHTML, /MIDING/);
   h.element('#newUserCompany').value = '2';
+  assert.match(h.element('#companyChecks').innerHTML, /MIDING/);
+  h.context.document.querySelectorAll = selector => selector === '#companyChecks input:checked' ? [{value:'1'},{value:'2'}] : [];
   h.context.event = { preventDefault() {}, target: { reset() {} } };
   await vm.runInContext('createUser(event)', h.context);
   assert.equal(created.companyId, 2);
+  assert.deepEqual(created.companyIds, [1,2]);
   assert.equal(created.isSuperAdmin, undefined);
 });
 

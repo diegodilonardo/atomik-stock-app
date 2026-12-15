@@ -20,14 +20,30 @@ function userScope(pool, req) {
   return pool.request().input('company', sql.Int, req.user.companyId)
     .input('super', sql.Bit, Boolean(req.user.isSuperAdmin));
 }
-const scope = '(@super=1 OR (ID_EMPRESA=@company AND IS_SUPERADMIN=0))';
+// Una cuenta compartida no puede ser tomada por un administrador local.
+const scope = "(@super=1 OR (ID_EMPRESA=@company AND IS_SUPERADMIN=0 AND EXTRA_COMPANIES=N'[]'))";
+
+async function extraCompanies(pool, req, home) {
+  const ids = req.body.companyIds;
+  if (ids === undefined) return null;
+  if (!req.user.isSuperAdmin) throw Object.assign(new Error('Solo el superadministrador puede asignar empresas'), {status:403});
+  if (!Array.isArray(ids) || !ids.includes(home) || ids.some(id => !Number.isInteger(id) || id < 1 || id > 2147483647))
+    throw Object.assign(new Error('Seleccioná empresas válidas e incluí la empresa inicial'), {status:400});
+  const selected = [...new Set(ids)];
+  const active = await pool.request().input('ids', sql.NVarChar(sql.MAX), JSON.stringify(selected))
+    .query('SELECT ID_EMPRESA FROM dbo.EMPRESAS WHERE ACTIVE=1 AND ID_EMPRESA IN (SELECT value FROM OPENJSON(@ids))');
+  if (active.recordset.length !== selected.length) throw Object.assign(new Error('Empresa inexistente o inactiva'), {status:400});
+  return JSON.stringify(selected.filter(id => id !== home));
+}
 
 router.get('/', async (req, res, next) => {
   try {
     const pool = await getPool();
-    const result = await userScope(pool, req).query(`SELECT U.ID_USER,U.USERNAME,U.FULL_NAME,U.ROLE,U.ACTIVE,U.CREATED_AT,U.UPDATED_AT,U.ID_EMPRESA,U.IS_SUPERADMIN,E.NOMBRE AS COMPANY_NAME,E.CODIGO AS COMPANY_CODE
+    const result = await userScope(pool, req).query(`SELECT U.ID_USER,U.USERNAME,U.FULL_NAME,U.ROLE,U.ACTIVE,U.CREATED_AT,U.UPDATED_AT,U.ID_EMPRESA,U.IS_SUPERADMIN,E.NOMBRE AS COMPANY_NAME,E.CODIGO AS COMPANY_CODE,
+      CASE WHEN @super=1 THEN U.EXTRA_COMPANIES END AS EXTRA_COMPANIES,
+      CASE WHEN U.EXTRA_COMPANIES<>N'[]' THEN 1 ELSE 0 END AS SHARED_ACCOUNT
       FROM dbo.USERS U JOIN dbo.EMPRESAS E ON E.ID_EMPRESA=U.ID_EMPRESA
-      WHERE @super=1 OR U.ID_EMPRESA=@company ORDER BY E.NOMBRE,U.FULL_NAME`);
+      WHERE @super=1 OR U.ID_EMPRESA=@company OR @company IN (SELECT value FROM OPENJSON(U.EXTRA_COMPANIES)) ORDER BY E.NOMBRE,U.FULL_NAME`);
     res.json({ data: result.recordset });
   } catch (error) { next(error); }
 });
@@ -50,11 +66,12 @@ router.post('/', async (req, res, next) => {
     const company = await pool.request().input('id', sql.Int, companyId).query('SELECT ID_EMPRESA FROM dbo.EMPRESAS WHERE ID_EMPRESA=@id AND ACTIVE=1');
     if (!company.recordset.length) return res.status(400).json({ error: 'Empresa inexistente o inactiva' });
     await pool.request().input('company', sql.Int, companyId)
+      .input('extra',sql.NVarChar(sql.MAX),await extraCompanies(pool,req,companyId) ?? '[]')
       .input('username', sql.VarChar(80), username)
       .input('fullName', sql.VarChar(150), fullName)
       .input('hash', sql.VarChar(255), hash)
       .input('role', sql.VarChar(20), role)
-      .query(`INSERT dbo.USERS(ID_EMPRESA,USERNAME,FULL_NAME,PASSWORD_HASH,ROLE) VALUES(@company,@username,@fullName,@hash,@role)`);
+      .query(`INSERT dbo.USERS(ID_EMPRESA,USERNAME,FULL_NAME,PASSWORD_HASH,ROLE,EXTRA_COMPANIES) VALUES(@company,@username,@fullName,@hash,@role,@extra)`);
     return res.status(201).json({ created: true });
   } catch (error) {
     if (error.number === 2627 || error.number === 2601) return res.status(409).json({ error: 'El usuario ya existe' });
@@ -77,9 +94,11 @@ router.put('/:id', async (req, res, next) => {
     const company = await pool.request().input('id', sql.Int, companyId).query('SELECT ID_EMPRESA FROM dbo.EMPRESAS WHERE ID_EMPRESA=@id AND ACTIVE=1');
     if (!company.recordset.length) return res.status(400).json({ error: 'Empresa inexistente o inactiva' });
     const result = await userScope(pool, req).input('id', sql.Int, id)
+      .input('extra',sql.NVarChar(sql.MAX),await extraCompanies(pool,req,companyId))
       .input('target', sql.Int, companyId).input('username', sql.VarChar(80), username)
       .input('name', sql.VarChar(150), fullName).input('role', sql.VarChar(20), role)
-      .query(`UPDATE dbo.USERS SET USERNAME=@username,FULL_NAME=@name,ID_EMPRESA=@target,ROLE=@role,UPDATED_AT=SYSDATETIME()
+      .query(`UPDATE dbo.USERS SET USERNAME=@username,FULL_NAME=@name,ID_EMPRESA=@target,ROLE=@role,UPDATED_AT=SYSDATETIME(),
+        EXTRA_COMPANIES=COALESCE(@extra,CASE WHEN ID_EMPRESA=@target THEN EXTRA_COMPANIES ELSE N'[]' END)
         OUTPUT INSERTED.ID_USER WHERE ID_USER=@id AND ${scope} AND IS_SUPERADMIN=0`);
     if (!result.recordset.length) return res.status(404).json({ error: 'Usuario inexistente o protegido' });
     res.json({ updated: true });

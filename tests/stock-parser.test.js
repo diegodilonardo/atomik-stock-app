@@ -97,3 +97,22 @@ test('GYD admite 72 campos del depósito 16 solo para la empresa 70000', () => {
   assert.throws(() => parseStockText(line, '0'), /72/);
   assert.throws(() => parseStockText(line.replace('|16|950|','|7|950|'), '70000'), /deposito/);
 });
+function wakeLine(overrides = {}) {
+  const values = extendedLine({colorc:'15', cod_anio:'26', modc:'150197', ...overrides}).split('|');
+  values.splice(72,1);
+  for (let i=47; i<=61; i+=2) values.splice(i,0,'0');
+  return [...values,'WAKE','03','2'].join('|');
+}
+
+test('GYD WAKE de 89 campos conserva talles, datos de foto y lista', () => {
+  const line = wakeLine({t38:'1',t39:'2',t40:'3',t45:'4',t46:'5'});
+  const [row] = parseStockText(line, '70000');
+  assert.deepEqual([row.t38,row.t39,row.t40,row.t45,row.t46],[1,2,3,4,5]);
+  assert.deepEqual([row.stock,row.deposito,row.nivel,row.tallc],[212,7,950,'R9']);
+  assert.deepEqual([row.colorc,row.cod_tem,row.cod_anio,row.modc],['15',null,'26','150197']);
+  assert.deepEqual([row.marca,row.lista,row.version],['WAKE','03','2']);
+  assert.throws(()=>parseStockText(line,'0'),/89/);
+  const extra=line.split('|');
+  extra[47]='1';
+  assert.throws(()=>parseStockText(extra.join('|'),'70000'),/columna adicional/);
+});

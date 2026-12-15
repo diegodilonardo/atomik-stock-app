@@ -45,9 +45,11 @@ router.get('/me', authenticate, (req, res) => res.json({ user: { ...req.user, fa
 
 router.get('/companies', authenticate, async (req, res, next) => {
   try {
-    if (!req.user.isSuperAdmin) return res.status(403).json({ error: 'Solo disponible para superadministradores' });
     const pool = await getPool();
-    const result = await pool.request().query('SELECT ID_EMPRESA,CODIGO,NOMBRE FROM dbo.EMPRESAS WHERE ACTIVE=1 ORDER BY NOMBRE');
+    const result = await pool.request().input('id',sql.Int,req.user.id)
+      .query(`SELECT E.ID_EMPRESA,E.CODIGO,E.NOMBRE FROM dbo.EMPRESAS E CROSS JOIN dbo.USERS U
+        WHERE U.ID_USER=@id AND U.ACTIVE=1 AND E.ACTIVE=1 AND (U.IS_SUPERADMIN=1 OR E.ID_EMPRESA=U.ID_EMPRESA
+          OR E.ID_EMPRESA IN (SELECT value FROM OPENJSON(U.EXTRA_COMPANIES))) ORDER BY E.NOMBRE`);
     res.json({ data: result.recordset });
   } catch (error) { next(error); }
 });

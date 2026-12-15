@@ -115,17 +115,15 @@ function showLogin() { $('#smtpModal').classList.add('hidden');$('#smtpPassword'
 
 async function showApp() {
 
-  $('#viewCompanyField').classList.toggle('hidden', !state.user.isSuperAdmin);
-
-  if (state.user.isSuperAdmin) {
-
-    const companies = (await api('/api/auth/companies')).data;
+  const companies = (await api('/api/auth/companies')).data;
+  $('#viewCompanyField').classList.toggle('hidden', companies.length < 2);
+  if (companies.length > 1) {
 
     $('#viewCompany').innerHTML = companies.map(company => `<option value="${company.ID_EMPRESA}">${escapeHtml(company.NOMBRE)} (${escapeHtml(company.CODIGO)})</option>`).join('');
 
     $('#viewCompany').value = String(state.user.companyId);
 
-    $('#viewCompanyHint').textContent = 'Administrando la empresa seleccionada';
+    $('#viewCompanyHint').textContent = 'Cambiar de empresa';
 
   }
 
@@ -304,9 +302,22 @@ $('#changePasswordForm').addEventListener('submit', async event => {
 );
 
 let editingUserId = null;
+let accountCompanies = [];
+function renderCompanyChecks(ids = []) {
+  const home = Number($('#newUserCompany').value);
+  $('#companyChecks').innerHTML = accountCompanies.map(({ID_EMPRESA:id,NOMBRE,CODIGO}) =>
+    `<label><input type="checkbox" value="${id}" ${id===home?'checked disabled':ids.includes(id)?'checked':''}>
+      ${escapeHtml(NOMBRE)} (${escapeHtml(CODIGO)})${id===home?' · Inicial':''}</label>`).join('');
+}
+function checkedCompanies(){
+  return Array.from($$('#companyChecks input:checked'), input => Number(input.value));
+}
+$('#newUserCompany').addEventListener('change',()=>renderCompanyChecks(checkedCompanies()));
 function cancelUserEdit() {
   editingUserId = null;
   $('#userForm').reset();
+  $('#newUserCompany').value = String(state.user.companyId);
+  renderCompanyChecks();
   $('#newPassword').required = true;
   $('#newPassword').parentElement.classList.remove('hidden');
   $('#userForm button[type="submit"]').textContent = 'Crear usuario';
@@ -319,26 +330,31 @@ async function loadUsers() {
   const superAdmin = Boolean(state.user?.isSuperAdmin);
 
   $('#newUserCompanyField').classList.toggle('hidden', !superAdmin);
+  $('#companyAccess').classList.toggle('hidden', !superAdmin);
 
-  $('#userCompanyAssignment').textContent = superAdmin ? 'Administración general: elegí la empresa a la que ingresará cada usuario.' : `Empresa asignada: ${state.user?.companyName || ''}. Los usuarios creados aquí ingresan directamente a esta empresa.`;
+  $('#userCompanyAssignment').textContent = superAdmin ? 'Elegí la empresa de ingreso y marcá las demás empresas a las que podrá acceder el usuario.' : `Empresa asignada: ${state.user?.companyName || ''}. Solo el superadministrador puede editar cuentas compartidas.`;
 
   if (superAdmin) {
 
     const companies = (await api('/api/users/companies')).data;
 
-    const selected = $('#newUserCompany').value;
+    accountCompanies = companies;
+    const selected = editingUserId ? $('#newUserCompany').value : String(state.user.companyId);
 
     $('#newUserCompany').innerHTML = companies.map(company => `<option value="${company.ID_EMPRESA}">${escapeHtml(company.NOMBRE)} (${escapeHtml(company.CODIGO)})</option>`).join('');
 
     if (companies.some(company => String(company.ID_EMPRESA) === selected)) $('#newUserCompany').value = selected;
+    renderCompanyChecks(editingUserId ? checkedCompanies() : []);
 
   }
 
-  $('#userRows').innerHTML = result.data.map((user) => `<tr><td>${escapeHtml(user.USERNAME)}</td><td>${escapeHtml(user.FULL_NAME)}</td><td>${escapeHtml(user.COMPANY_NAME)}</td><td>${user.IS_SUPERADMIN ? 'Superadministrador' : escapeHtml(user.ROLE)}</td>
+  const companyNames = user => user.IS_SUPERADMIN ? 'Todas' : [user.COMPANY_NAME,
+    ...accountCompanies.filter(c=>JSON.parse(user.EXTRA_COMPANIES || '[]').includes(c.ID_EMPRESA)).map(c=>c.NOMBRE)].join(', ');
+  $('#userRows').innerHTML = result.data.map((user) => `<tr><td>${escapeHtml(user.USERNAME)}</td><td>${escapeHtml(user.FULL_NAME)}</td><td>${escapeHtml(companyNames(user))}</td><td>${user.IS_SUPERADMIN ? 'Superadministrador' : escapeHtml(user.ROLE)}</td>
 
     <td class="${user.ACTIVE ? 'status-active' : 'status-inactive'}">${user.ACTIVE ? 'Activo' : 'Inactivo'}</td>
 
-    <td>${!user.IS_SUPERADMIN || superAdmin ? `<button class="secondary user-password" data-id="${user.ID_USER}" data-name="${escapeHtml(user.USERNAME)}">Cambiar contraseña</button>` : ''} ${!user.IS_SUPERADMIN ? `<button class="secondary user-edit" data-id="${user.ID_USER}">Editar</button> <button class="secondary user-toggle" data-id="${user.ID_USER}" data-active="${user.ACTIVE ? 'true' : 'false'}">${user.ACTIVE ? 'Desactivar' : 'Activar'}</button>` : ''}</td></tr>`).join('');
+    <td>${(!user.IS_SUPERADMIN && !user.SHARED_ACCOUNT) || superAdmin ? `<button class="secondary user-password" data-id="${user.ID_USER}" data-name="${escapeHtml(user.USERNAME)}">Cambiar contraseña</button>` : ''} ${user.SHARED_ACCOUNT && !superAdmin ? "Cuenta compartida" : !user.IS_SUPERADMIN ? `<button class="secondary user-edit" data-id="${user.ID_USER}">Editar</button> <button class="secondary user-toggle" data-id="${user.ID_USER}" data-active="${user.ACTIVE ? 'true' : 'false'}">${user.ACTIVE ? 'Desactivar' : 'Activar'}</button>` : ''}</td></tr>`).join('');
 
   $$('.user-edit').forEach(button => button.addEventListener('click', () => {
     const user = result.data.find(item => item.ID_USER === Number(button.dataset.id));
@@ -347,6 +363,7 @@ async function loadUsers() {
     $('#newFullName').value = user.FULL_NAME;
     $('#newRole').value = user.ROLE;
     $('#newUserCompany').value = String(user.ID_EMPRESA);
+    if(superAdmin) renderCompanyChecks(JSON.parse(user.EXTRA_COMPANIES || '[]'));
     $('#newPassword').value = '';
     $('#newPassword').required = false;
     $('#newPassword').parentElement.classList.add('hidden');
@@ -396,7 +413,7 @@ async function createUser(event) {
 
       password: $('#newPassword').value, role: $('#newRole').value,
 
-      ...(state.user.isSuperAdmin ? { companyId: Number($('#newUserCompany').value) } : {})
+      ...(state.user.isSuperAdmin ? { companyId: Number($('#newUserCompany').value), companyIds: checkedCompanies() } : {})
 
     }) });
 

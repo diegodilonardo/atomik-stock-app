@@ -86,3 +86,13 @@ tbody tr:hover { background:#f3f7fb; }
 @media(prefers-reduced-motion:reduce) { .primary,.secondary,.button { transition:none; } }
 
 .smtp-settings-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.smtp-settings-form label{display:grid;gap:6px;font-size:13px;font-weight:650}.smtp-settings-form small{font-weight:400;color:var(--muted)}.smtp-settings-form #smtpStatus{grid-column:1/-1}.smtp-settings-form button{justify-self:start}@media(max-width:680px){.smtp-settings-form{grid-template-columns:1fr}}@media(min-width:681px) and (max-width:1000px){#smtpButton:before{content:"CORREO";font-size:10px}}
+
+#companyAccess { grid-column:1/-1; flex:1 0 100%; min-width:0; padding:12px; border:1px solid #cfdeeb; border-radius:10px; }
+#companyAccess legend { font-weight:700; padding:0 6px; }
+#companyChecks { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+#companyChecks label { display:flex; align-items:center; gap:6px; padding:8px 10px; background:white; border-radius:6px; cursor:pointer; }
+#companyChecks label:has(:checked) { background:#dceeff; color:#12497b; }
+#companyChecks input { width:16px; height:16px; margin:0; padding:0; }
+#userForm { grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); }
+#userForm .user-actions { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:8px; }
+
