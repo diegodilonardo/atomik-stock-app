@@ -161,3 +161,17 @@ test('la lista elegida viaja en consulta, descarga y reglas guardadas', async ()
   assert.equal(vm.runInContext('rulesParams(currentRules()).get("priceList")', h.context), '["94","12"]');
   assert.notEqual(vm.runInContext('normalizedRulesKey(currentRules())', h.context), vm.runInContext('normalizedRulesKey({...currentRules(),priceList: ""})', h.context));
 });
+test('actualización delegada respeta marcas y no consulta el historial administrativo', async () => {
+  const h=harness(), calls=[];
+  vm.runInContext("state.user={role:'CONSULTA',gridActions:['refreshStock']}",h.context);
+  assert.equal(vm.runInContext("canGrid('refreshStock')",h.context),true);
+  h.context.api=async url=>{
+    calls.push(url);
+    return url==='/api/imports/run'?{updated:true}:{brands:['WAKE'],licenses:[],rubros:[],years:[],seasons:[],priceLists:[]};
+  };
+  await vm.runInContext('refreshStock()',h.context);
+  assert.deepEqual(calls,['/api/imports/run','/api/stock/filters']);
+  assert.equal(h.context.reloads,2);
+  vm.runInContext('state.user.gridActions=[]',h.context);
+  assert.equal(vm.runInContext("canGrid('refreshStock')",h.context),false);
+});

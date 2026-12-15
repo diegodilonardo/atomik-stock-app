@@ -1,5 +1,5 @@
 const {brandName}=require('./brand-access');
-const actions=['create','edit','archive','schedule','generate','email','draft'];
+const actions=['create','edit','archive','schedule','generate','email','draft','refreshStock'];
 const denied=()=>Object.assign(new Error('No tenés permiso para esta acción en esta grilla.'),{status:403});
 function serializePermissions(req,home){
   const map=req.body.gridPermissions;

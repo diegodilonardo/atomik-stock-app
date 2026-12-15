@@ -14,11 +14,15 @@ router.get('/', requireRole('ADMIN'), async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-router.post('/run', requireRole('ADMIN'), async (req, res, next) => {
+router.post('/run', require('../services/grid-permissions').permit('refreshStock'), async (req, res, next) => {
   try {
     const result = await runDailyJob(req.user.companyId, 'MANUAL', req.user.id);
+    if (req.user.role !== 'ADMIN') return res.json({ updated: true });
     res.json({ ...result, excelUpdated: false });
-  } catch (error) { next(error); }
+  } catch (error) {
+    if (req.user.role !== 'ADMIN') return res.status(500).json({error:'No se pudo actualizar el stock. Consultá el detalle con un administrador.'});
+    next(error);
+  }
 });
 
 module.exports = router;

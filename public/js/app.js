@@ -145,6 +145,7 @@ async function showApp() {
 
   $('#smtpButton').classList.toggle('hidden',!state.user.isSuperAdmin);
   $('#companyName').textContent = state.user.companyName;
+  $('#refreshButton').classList.toggle('hidden', !canGrid('refreshStock'));
 
   $('#companyHeading').textContent = `GRILLA ${state.user.companyName}`;
 
@@ -304,7 +305,7 @@ $('#changePasswordForm').addEventListener('submit', async event => {
 let editingUserId = null;
 let accountCompanies = [];
 let brandOptions={},brandSelection={},gridPermissions={};
-const actionLabels={create:'Crear',edit:'Editar',archive:'Anular',schedule:'Programar',generate:'Generar ahora',email:'Enviar correo',draft:'Descargar correo'};
+const actionLabels={refreshStock:'Actualizar stock',create:'Crear',edit:'Editar',archive:'Anular',schedule:'Programar',generate:'Generar ahora',email:'Enviar correo',draft:'Descargar correo'};
 function renderPermissions(){
   const ids=checkedCompanies();
   $('#gridPermissions').innerHTML=accountCompanies.filter(c=>ids.includes(c.ID_EMPRESA)).map(c=>{
@@ -704,17 +705,18 @@ async function refreshStock() {
 
   try {
 
-    previousId = String((await api('/api/imports')).data[0]?.ID_IMPORT || '');
+    const delegated = state.user?.role === 'CONSULTA';
+    if (!delegated) previousId = String((await api('/api/imports')).data[0]?.ID_IMPORT || '');
 
     progress.textContent = 'Importando el archivo de stock…';
 
-    timer = setTimeout(checkProgress, 1500);
+    if (!delegated) timer = setTimeout(checkProgress, 1500);
 
     const result = await api('/api/imports/run', { method: 'POST', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(600000)]) });
 
-    progress.textContent = `Actualización completa: ${integer(result.rowCount)} registros importados.`;
+    progress.textContent = delegated ? 'Stock actualizado. Se muestran solo tus marcas habilitadas.' : `Actualización completa: ${integer(result.rowCount)} registros importados.`;
 
-    toast(`Actualización completa: ${integer(result.rowCount)} registros.`);
+    toast(delegated ? 'Stock actualizado.' : `Actualización completa: ${integer(result.rowCount)} registros.`);
 
     await loadFilters();
 
