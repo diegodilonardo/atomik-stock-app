@@ -32,14 +32,17 @@ function toDecimal(value, field, lineNumber) {
   return parsed;
 }
 
-function parseLine(line, lineNumber) {
+function parseLine(line, lineNumber, companyCode) {
   const values = line.split('|');
-  if (![74, 78, FIELDS.length, EXTENDED_FIELDS.length].includes(values.length)) {
+  const gyd = String(companyCode) === '70000';
+  const shortGyd = gyd && values.length === 72;
+  if (!shortGyd && ![74, 78, FIELDS.length, EXTENDED_FIELDS.length].includes(values.length)) {
     throw new Error(`Linea ${lineNumber}: se esperaban 74, 78 o 79 campos, o 82 con MARCA, LISTA y VERSION; llegaron ${values.length}`);
   }
 
   const row = {};
-  const fields = values.length === 74 ? LEGACY_FIELDS : values.length === 82 ? EXTENDED_FIELDS : FIELDS;
+  // GYD termina en DTOESP. El formato anterior de 74 agrega P_BAS y ESTADIO.
+  const fields = shortGyd || values.length === 74 ? LEGACY_FIELDS : values.length === 82 ? EXTENDED_FIELDS : FIELDS;
   fields.forEach((field, index) => {
     const value = (values[index] || '').trim();
     if (INTEGER_FIELDS.has(field)) row[field] = toInteger(value, field, lineNumber);
@@ -60,19 +63,19 @@ function parseLine(line, lineNumber) {
   for (const field of ['rubro', 'cod_alfa', 'codigo', 'dmodc', 'dcolorc']) {
     if (!row[field]) throw new Error(`Linea ${lineNumber}: falta ${field}`);
   }
-  if (![7, 8, 21].includes(row.deposito)) {
+  if (shortGyd ? row.deposito !== 16 : ![7, 8, 21].includes(row.deposito) && !(gyd && row.deposito === 16)) {
     throw new Error(`Linea ${lineNumber}: deposito inesperado ${row.deposito}`);
   }
   if (row.stock < 0) throw new Error(`Linea ${lineNumber}: stock negativo`);
   return row;
 }
 
-function parseStockText(text) {
+function parseStockText(text, companyCode) {
   const lines = text.split(/\r?\n/).filter((line) => line.length > 0);
   if (lines.length === 0) throw new Error('El archivo de stock esta vacio');
   if (new Set(lines.map(line => line.split('|').length)).size !== 1) throw new Error('El archivo mezcla filas con distinta cantidad de campos');
 
-  const rows = lines.map((line, index) => parseLine(line, index + 1));
+  const rows = lines.map((line, index) => parseLine(line, index + 1, companyCode));
   const unique = new Set();
   for (const row of rows) {
     const key = JSON.stringify([row.cod_alfa, row.deposito, row.nivel, row.lista, row.version]);
@@ -100,9 +103,9 @@ function splitStockPrices(rows) {
   return { stock: [...inventory.values()], prices };
 }
 
-async function parseStockFile(filePath) {
+async function parseStockFile(filePath, companyCode) {
   const buffer = await fs.readFile(filePath);
-  return parseStockText(buffer.toString('latin1'));
+  return parseStockText(buffer.toString('latin1'), companyCode);
 }
 
 module.exports = { FIELDS, parseLine, parseStockText, parseStockFile, splitStockPrices };

@@ -87,3 +87,13 @@ test('separa listas sin sumar stock y rechaza inconsistencias o duplicados en la
   assert.throws(() => splitStockPrices(parseStockText(first + '\n' + conflict)), /stock/);
   assert.throws(() => splitStockPrices(parseStockText(extendedLine() + '|MARCA|93|')), /incompletas/);
 });
+test('GYD admite 72 campos del depósito 16 solo para la empresa 70000', () => {
+  const line = validLine({ deposito: '16' }).split('|').slice(0,71).concat('0.000').join('|');
+  const [row] = parseStockText(line, '70000');
+  assert.equal(row.stock, 212);
+  assert.equal(row.deposito, 16);
+  assert.equal(row.p_bas, 0);
+  assert.equal(row.estadio, null);
+  assert.throws(() => parseStockText(line, '0'), /72/);
+  assert.throws(() => parseStockText(line.replace('|16|950|','|7|950|'), '70000'), /deposito/);
+});

@@ -78,7 +78,7 @@ async function importStock({ companyId, triggeredBy = 'CRON', userId = null } = 
     await pool.request().input('id', sql.BigInt, importId)
       .input('modified', sql.DateTime2, metadata.mtime).input('size', sql.BigInt, metadata.size)
       .query('UPDATE dbo.STOCK_IMPORTS SET SOURCE_MODIFIED_AT=@modified,SOURCE_SIZE_BYTES=@size WHERE ID_IMPORT=@id');
-    const { stock: rows, prices } = splitStockPrices(await parseStockFile(importedSource.file));
+    const { stock: rows, prices } = splitStockPrices(await parseStockFile(importedSource.file, company.CODIGO));
     const stockTotal = rows.reduce((total, row) => total + row.stock * row.pares, 0);
 
     const transaction = new sql.Transaction(pool);
