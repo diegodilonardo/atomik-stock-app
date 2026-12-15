@@ -2,10 +2,11 @@ const {sql,getPool}=require('../db/pool');
 const {withCompanyLock}=require('./daily-job');
 const {getGrid}=require('./grid-service');
 const {getCompany}=require('./company-service');
-async function runGridAction(companyId,gridId,version,action){
+async function runGridAction(companyId,gridId,version,action,req){
  if(!['generate','email'].includes(action)||!Number.isInteger(version))throw Object.assign(new Error('Acción o versión inválida'),{status:400});
  return withCompanyLock(companyId,async()=>{
   const grid=await getGrid(companyId,gridId),company=await getCompany(companyId);
+  if(req)require("./grid-permissions").checkGrid(req,grid);
   if(grid.VERSION!==version)throw Object.assign(new Error('La grilla cambió. Volvé a seleccionarla.'),{status:409});
   if(!grid.EXPORT_PATH)throw Object.assign(new Error('Guardá primero la carpeta de destino en la programación.'),{status:400});
   const pool=await getPool();

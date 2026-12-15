@@ -1,13 +1,13 @@
 const express = require('express');
 const { sql, getPool } = require('../db/pool');
-const { requireRole } = require('../middleware/auth');
+const {permit,checkGrid,limitRules,present,denied}=require('../services/grid-permissions');
 const { normalizeRules, invalid, validatePriceList } = require('../services/stock-rules');
-const { getGrid, serializeGrid, scopedGrid } = require('../services/grid-service');
+const { getGrid, serializeGrid } = require('../services/grid-service');
 const router = express.Router();
 const { validateSchedule } = require('../services/grid-scheduler');
 const { withCompanyLock } = require('../services/daily-job');
 
-router.put('/:id/schedule', requireRole('ADMIN'), async (req, res, next) => {
+router.put('/:id/schedule', permit('schedule'), async (req, res, next) => {
   try {
 
     const email=require('../services/grid-email').validateEmail(req.body);
@@ -15,34 +15,40 @@ router.put('/:id/schedule', requireRole('ADMIN'), async (req, res, next) => {
     if (!Number.isInteger(req.body.version)) throw invalid('Version invalida');
     const result = await withCompanyLock(req.user.companyId, async () => {
       const grid=await getGrid(req.user.companyId, req.params.id);
-      const schedule=validateSchedule(req.body,grid);
+      checkGrid(req,grid);
+      if(email.enabled&&!req.user.gridActions.includes('email'))throw denied();
+      const delegated=req.user.role!=='ADMIN';
+      const path=delegated?require('node:path').resolve(__dirname,'../../output/grillas',String(req.user.companyId),String(req.user.id),grid.ID_GRID+'.xlsx'):req.body.path;
+      const schedule=validateSchedule({...req.body,path},grid);
       const pool = await getPool();
       return pool.request().input('company', sql.Int, req.user.companyId).input('id', sql.Int, Number(req.params.id))
         .input('version', sql.Int, req.body.version).input('user', sql.Int, req.user.id)
+        .input('owner',sql.Int,delegated?req.user.id:null)
         .input('enabled', sql.Bit, schedule.enabled).input('time', sql.Char(5), schedule.time)
         .input('path', sql.NVarChar(400), schedule.path)
         .input('subject',sql.NVarChar(250),content.subject).input('body',sql.NVarChar(sql.MAX),content.text)
         .input('directory',sql.NVarChar(400),schedule.directory||null)
         .input('emailEnabled',sql.Bit,email.enabled).input('recipients',sql.NVarChar(4000),email.recipients)
-        .query(`UPDATE dbo.STOCK_GRIDS SET EXPORT_STATUS=CASE WHEN ISNULL(EXPORT_PATH,'')<>ISNULL(@path,'') THEN NULL ELSE EXPORT_STATUS END,EXPORT_ENABLED=@enabled,EXPORT_TIME=@time,EXPORT_PATH=@path,EXPORT_DIRECTORY=@directory,EMAIL_ENABLED=@emailEnabled,EMAIL_RECIPIENTS=@recipients,EMAIL_SUBJECT=@subject,EMAIL_BODY=@body,
+        .query(`UPDATE dbo.STOCK_GRIDS SET SCHEDULE_OWNER=@owner,EXPORT_STATUS=CASE WHEN ISNULL(EXPORT_PATH,'')<>ISNULL(@path,'') THEN NULL ELSE EXPORT_STATUS END,EXPORT_ENABLED=@enabled,EXPORT_TIME=@time,EXPORT_PATH=@path,EXPORT_DIRECTORY=@directory,EMAIL_ENABLED=@emailEnabled,EMAIL_RECIPIENTS=@recipients,EMAIL_SUBJECT=@subject,EMAIL_BODY=@body,
           UPDATED_BY=@user,UPDATED_AT=SYSDATETIME(),VERSION=VERSION+1
           OUTPUT INSERTED.* WHERE ID_EMPRESA=@company AND ID_GRID=@id AND ACTIVE=1 AND VERSION=@version`);
     });
     if (!result.recordset.length) return res.status(409).json({ error: 'La grilla cambio. Volve a abrirla.' });
-    res.json(serializeGrid(result.recordset[0]));
+    res.json(present(serializeGrid(result.recordset[0]),req));
   } catch (error) {
     if ([2601,2627].includes(error.number)) return res.status(409).json({ error: 'Otra grilla activa ya exporta a esa ruta. Elegi otro nombre de archivo.' });
     next(error);
   }
 });
 
-for(const action of ['generate','email'])router.post('/:id/'+action,requireRole('ADMIN'),async(req,res,next)=>{
- try{res.json(await require('../services/grid-manual-actions').runGridAction(req.user.companyId,req.params.id,req.body.version,action));}catch(error){next(error);}
+for(const action of ['generate','email'])router.post('/:id/'+action,permit(action),async(req,res,next)=>{
+ try{res.json(await require('../services/grid-manual-actions').runGridAction(req.user.companyId,req.params.id,req.body.version,action,req));}catch(error){next(error);}
 });
-router.post('/:id/email-draft',requireRole('ADMIN'),async(req,res,next)=>{
+router.post('/:id/email-draft',permit('draft'),async(req,res,next)=>{
  try{
   const message=await withCompanyLock(req.user.companyId,async()=>{
    const grid=await getGrid(req.user.companyId,req.params.id);
+   checkGrid(req,grid);
    if(grid.VERSION!==req.body.version)throw Object.assign(new Error('La grilla cambió. Volvé a seleccionarla.'),{status:409});
    const company=await require('../services/company-service').getCompany(req.user.companyId);
    const smtp=await require('../services/smtp-settings').publicSettings(req.user.companyId);
@@ -56,12 +62,14 @@ router.get('/', async (req, res, next) => {
     const pool = await getPool();
     const result = await pool.request().input('company', sql.Int, req.user.companyId)
       .query('SELECT * FROM dbo.STOCK_GRIDS WHERE ID_EMPRESA=@company AND ACTIVE=1 ORDER BY NAME');
-    res.json({ data: result.recordset.map(serializeGrid).map(grid=>scopedGrid(grid,req.company)).filter(Boolean) });
+    res.json({ data: result.recordset.map(serializeGrid).map(grid=>present(grid,req)).filter(Boolean) });
   } catch (error) { next(error); }
 });
 
 router.get('/:id', async (req, res, next) => {
-  try { res.json(await getGrid(req.user.companyId, req.params.id, req.company)); } catch (error) { next(error); }
+  try { const view=present(await getGrid(req.user.companyId, req.params.id),req);
+    if(!view)return res.sendStatus(404);
+    res.json(view); } catch (error) { next(error); }
 });
 
 function validateBody(body) {
@@ -70,12 +78,13 @@ function validateBody(body) {
   return { name: body.name.trim(), rules: normalizeRules(body.rules, true) };
 }
 
-for (const method of ['post', 'put']) router[method](method === 'post' ? '/' : '/:id', requireRole('ADMIN'), async (req, res, next) => {
+for (const method of ['post', 'put']) router[method](method === 'post' ? '/' : '/:id', permit(method==='post'?'create':'edit'), async (req, res, next) => {
   try {
     await withCompanyLock(req.user.companyId, async () => {
     const body = validateBody(req.body);
-    body.rules = await validatePriceList(req.user.companyId, body.rules);
-    if (method === 'put') await getGrid(req.user.companyId, req.params.id);
+    limitRules(req.company,body.rules);
+    body.rules = await validatePriceList(req.user.companyId, body.rules,req.company);
+    if (method === 'put') checkGrid(req,await getGrid(req.user.companyId, req.params.id));
     if (method === 'put' && (!Number.isInteger(req.body.version) || req.body.version < 1)) throw invalid('Version de grilla invalida');
     const pool = await getPool();
     const request = pool.request().input('company', sql.Int, req.user.companyId).input('user', sql.Int, req.user.id)
@@ -84,10 +93,10 @@ for (const method of ['post', 'put']) router[method](method === 'post' ? '/' : '
     if (method === 'post') result = await request.query(`INSERT dbo.STOCK_GRIDS(ID_EMPRESA,NAME,RULES_JSON,CREATED_BY,UPDATED_BY)
       OUTPUT INSERTED.* VALUES(@company,@name,@rules,@user,@user)`);
     else result = await request.input('id', sql.Int, Number(req.params.id)).input('version', sql.Int, req.body.version)
-      .query(`UPDATE dbo.STOCK_GRIDS SET NAME=@name,RULES_JSON=@rules,UPDATED_BY=@user,UPDATED_AT=SYSDATETIME(),VERSION=VERSION+1
+      .query(`UPDATE dbo.STOCK_GRIDS SET NAME=@name,RULES_JSON=@rules,EXPORT_STATUS=NULL,UPDATED_BY=@user,UPDATED_AT=SYSDATETIME(),VERSION=VERSION+1
         OUTPUT INSERTED.* WHERE ID_EMPRESA=@company AND ID_GRID=@id AND ACTIVE=1 AND VERSION=@version`);
     if (!result.recordset[0]) return res.status(409).json({ error: 'La grilla cambio. Volve a abrirla antes de guardar.' });
-    res.status(method === 'post' ? 201 : 200).json(serializeGrid(result.recordset[0]));
+    res.status(method === 'post' ? 201 : 200).json(present(serializeGrid(result.recordset[0]),req));
     });
   } catch (error) {
     if ([2601,2627].includes(error.number)) return res.status(409).json({ error: 'Ya existe una grilla con ese nombre en la empresa' });
@@ -95,10 +104,11 @@ for (const method of ['post', 'put']) router[method](method === 'post' ? '/' : '
   }
 });
 
-router.delete('/:id', requireRole('ADMIN'), async (req, res, next) => {
+router.delete('/:id', permit('archive'), async (req, res, next) => {
   try {
     await withCompanyLock(req.user.companyId, async () => {
     const grid = await getGrid(req.user.companyId, req.params.id);
+    checkGrid(req,grid);
     if (req.body.version !== grid.VERSION) return res.status(409).json({ error: 'La grilla cambio. Volve a abrirla antes de anular.' });
     const pool = await getPool();
     const result = await pool.request().input('company', sql.Int, req.user.companyId).input('id', sql.Int, grid.ID_GRID)

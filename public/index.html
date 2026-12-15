@@ -115,7 +115,7 @@
         </div>
         <p id="gridStatus" class="muted" role="status">Vista libre: elegí los filtros de la tabla.</p>
         <p id="gridRulesSummary" class="grid-rules-summary"></p>
-        <details class="admin-only grid-section">
+        <details id="gridEditor" class="grid-section hidden">
           <summary>Crear o editar grilla</summary>
           <p class="muted">Se guardan los filtros actuales de la tabla y las columnas elegidas.</p>
           <div class="grid-controls">
@@ -131,9 +131,9 @@
           </div>
           <div class="grid-archive"><button id="archiveGrid" class="secondary" type="button" disabled>Anular grilla</button></div>
         </details>
-        <details class="admin-only grid-section">
+        <details id="schedulePanel" class="grid-section hidden">
           <summary>Exportación automática <span id="scheduleSummary" class="schedule-summary">Sin grilla seleccionada</span></summary>
-        <fieldset id="gridSchedule" class="admin-only" disabled>
+        <fieldset id="gridSchedule" disabled>
           <legend>Exportación diaria de la grilla guardada</legend>
           <div class="grid-controls">
             <label><span><input id="exportEnabled" type="checkbox" style="width:auto"> Activar exportación diaria</span></label>
@@ -141,7 +141,7 @@
             <label>Carpeta de destino<input id="exportPath" maxlength="400" placeholder="Ej.: C:\Grillas o \\servidor\carpeta"></label>
             <button id="saveSchedule" type="button" class="secondary">Guardar programación</button>
           </div>
-          <p>Indicá solo la carpeta. El archivo usa el nombre de la grilla, sin número interno. Usá nombres distintos para las grillas que exportan a la misma carpeta. Usa las reglas guardadas y el stock vigente, y reemplaza ese Excel cada día. También se admiten las rutas completas .xlsx ya configuradas. La aplicación debe estar encendida; si inicia después del horario, recupera la ejecución pendiente del día.</p>
+          <p id="scheduleHelp">Indicá solo la carpeta. El archivo usa el nombre de la grilla, sin número interno. Usá nombres distintos para las grillas que exportan a la misma carpeta. Usa las reglas guardadas y el stock vigente, y reemplaza ese Excel cada día. También se admiten las rutas completas .xlsx ya configuradas. La aplicación debe estar encendida; si inicia después del horario, recupera la ejecución pendiente del día.</p>
           <section class="excel-stock-options"><h4>Enviar por correo después de generar</h4>
           <label><input id="gridEmailEnabled" type="checkbox"> Enviar automáticamente el Excel adjunto</label>
           <label>Destinatarios<textarea id="gridEmailRecipients" rows="3" maxlength="4000" placeholder="ventas@empresa.com; vendedor@empresa.com"></textarea></label>
@@ -173,8 +173,8 @@
         <label>Rol<select id="newRole"><option value="CONSULTA">Consulta</option><option value="ADMIN">Administrador</option></select></label>
         <fieldset id="companyAccess" class="hidden"><legend>Empresas habilitadas</legend>
           <div id="companyChecks"></div>
-          <small>La empresa inicial siempre queda marcada. Con marcas limitadas solo se permite consultar y descargar. Todas las marcas incluye las futuras y conserva el rol elegido.</small>
-          <p id="brandAccessStatus" role="status"></p><div id="brandAccess"></div>
+          <small>La empresa inicial siempre queda marcada. Con marcas limitadas se permite consultar y descargar. Para habilitar otras acciones sobre grillas propias, marcá los permisos de cada empresa. Todas las marcas incluye las futuras y conserva el rol elegido.</small>
+          <p id="brandAccessStatus" role="status"></p><div id="brandAccess"></div><div id="gridPermissions"></div>
         </fieldset>
         <div class="user-actions">
           <button class="primary" type="submit">Crear usuario</button>

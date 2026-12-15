@@ -14,7 +14,7 @@ async function authenticate(req, res, next) {
   try {
     const pool = await getPool();
     const result = await pool.request().input('id', sql.Int, req.user.id).input('company', sql.Int, req.user.companyId)
-      .query(`SELECT U.USERNAME,U.ROLE,U.FULL_NAME,U.IS_SUPERADMIN,U.EXTRA_COMPANIES,U.BRANDS_BY_COMPANY,E.* FROM dbo.USERS U JOIN dbo.EMPRESAS E ON E.ID_EMPRESA=U.ID_EMPRESA
+      .query(`SELECT U.USERNAME,U.ROLE,U.FULL_NAME,U.IS_SUPERADMIN,U.EXTRA_COMPANIES,U.BRANDS_BY_COMPANY,U.GRID_PERMISSIONS,E.* FROM dbo.USERS U JOIN dbo.EMPRESAS E ON E.ID_EMPRESA=U.ID_EMPRESA
         WHERE U.ID_USER=@id AND U.ID_EMPRESA=@company AND U.ACTIVE=1 AND E.ACTIVE=1`);
     const company = result.recordset[0];
     if (!company) return res.status(401).json({ error: 'Usuario o empresa inactivos' });
@@ -47,6 +47,7 @@ async function authenticate(req, res, next) {
         req.user.role='CONSULTA';
       }
     }
+    req.user.gridActions=require("../services/grid-permissions").resolvePermissions(req.user,company.GRID_PERMISSIONS);
     return next();
   } catch (error) { return next(error); }
 }

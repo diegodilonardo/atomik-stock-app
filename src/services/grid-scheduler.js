@@ -65,6 +65,7 @@ async function runScheduledExports(now = new Date()) {
         if (!claim.recordset.length) return;
         let error = null;
         try {
+          await require("./grid-permissions").verifySchedule(pool,grid);
           await refreshExportPath(pool,grid);
           const { data } = await queryStock(company, grid.rules);
           await replaceSharedExcel({ ...company, EXCEL_PATH: grid.EXPORT_PATH }, data, grid.rules.excelColumns);

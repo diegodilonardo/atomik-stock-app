@@ -104,3 +104,10 @@ tbody tr:hover { background:#f3f7fb; }
 #brandAccess input { margin:0; width:16px; height:16px; padding:0; }
 
 .users-table td:nth-child(3) { white-space:normal; min-width:150px; overflow-wrap:anywhere; }
+
+#gridPermissions section {display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 0;border-top:1px solid #cfdeeb}
+#gridPermissions strong {flex:1 0 100%}
+#gridPermissions label {display:flex;gap:5px;align-items:center;background:white;border-radius:6px;padding:7px}
+#gridPermissions label:has(:checked){background:#dceeff;color:#12497b}
+#gridPermissions input {width:16px;height:16px;margin:0;padding:0}
+#gridPermissions button {font-size:12px;padding:6px 9px}

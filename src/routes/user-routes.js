@@ -44,7 +44,7 @@ function userScope(pool, req) {
     .input('super', sql.Bit, Boolean(req.user.isSuperAdmin));
 }
 // Una cuenta compartida no puede ser tomada por un administrador local.
-const scope = "(@super=1 OR (ID_EMPRESA=@company AND IS_SUPERADMIN=0 AND EXTRA_COMPANIES=N'[]' AND BRANDS_BY_COMPANY=N'{}'))";
+const scope = "(@super=1 OR (ID_EMPRESA=@company AND IS_SUPERADMIN=0 AND EXTRA_COMPANIES=N'[]' AND BRANDS_BY_COMPANY=N'{}' AND GRID_PERMISSIONS=N'{}'))";
 
 async function extraCompanies(pool, req, home) {
   const ids = req.body.companyIds;
@@ -64,7 +64,7 @@ router.get('/', async (req, res, next) => {
     const pool = await getPool();
     const result = await userScope(pool, req).query(`SELECT U.ID_USER,U.USERNAME,U.FULL_NAME,U.ROLE,U.ACTIVE,U.CREATED_AT,U.UPDATED_AT,U.ID_EMPRESA,U.IS_SUPERADMIN,E.NOMBRE AS COMPANY_NAME,E.CODIGO AS COMPANY_CODE,
       CASE WHEN @super=1 THEN U.EXTRA_COMPANIES END AS EXTRA_COMPANIES,
-      CASE WHEN @super=1 THEN U.BRANDS_BY_COMPANY END AS BRANDS_BY_COMPANY, CASE WHEN U.EXTRA_COMPANIES<>N'[]' OR U.BRANDS_BY_COMPANY<>N'{}' THEN 1 ELSE 0 END AS SHARED_ACCOUNT
+      CASE WHEN @super=1 THEN U.GRID_PERMISSIONS END AS GRID_PERMISSIONS, CASE WHEN @super=1 THEN U.BRANDS_BY_COMPANY END AS BRANDS_BY_COMPANY, CASE WHEN U.EXTRA_COMPANIES<>N'[]' OR U.BRANDS_BY_COMPANY<>N'{}' OR U.GRID_PERMISSIONS<>N'{}' THEN 1 ELSE 0 END AS SHARED_ACCOUNT
       FROM dbo.USERS U JOIN dbo.EMPRESAS E ON E.ID_EMPRESA=U.ID_EMPRESA
       WHERE @super=1 OR U.ID_EMPRESA=@company OR @company IN (SELECT value FROM OPENJSON(U.EXTRA_COMPANIES)) ORDER BY E.NOMBRE,U.FULL_NAME`);
     res.json({ data: result.recordset });
@@ -89,13 +89,14 @@ router.post('/', async (req, res, next) => {
     const company = await pool.request().input('id', sql.Int, companyId).query('SELECT ID_EMPRESA FROM dbo.EMPRESAS WHERE ID_EMPRESA=@id AND ACTIVE=1');
     if (!company.recordset.length) return res.status(400).json({ error: 'Empresa inexistente o inactiva' });
     await pool.request().input('company', sql.Int, companyId)
+      .input('permissions',sql.NVarChar(sql.MAX),require('../services/grid-permissions').serializePermissions(req,companyId))
       .input('brandMap',sql.NVarChar(sql.MAX),serializeBrands(req,companyId))
       .input('extra',sql.NVarChar(sql.MAX),await extraCompanies(pool,req,companyId) ?? '[]')
       .input('username', sql.VarChar(80), username)
       .input('fullName', sql.VarChar(150), fullName)
       .input('hash', sql.VarChar(255), hash)
       .input('role', sql.VarChar(20), role)
-      .query(`INSERT dbo.USERS(ID_EMPRESA,USERNAME,FULL_NAME,PASSWORD_HASH,ROLE,EXTRA_COMPANIES,BRANDS_BY_COMPANY) VALUES(@company,@username,@fullName,@hash,@role,@extra,COALESCE(@brandMap,N'{}'))`);
+      .query(`INSERT dbo.USERS(ID_EMPRESA,USERNAME,FULL_NAME,PASSWORD_HASH,ROLE,EXTRA_COMPANIES,BRANDS_BY_COMPANY,GRID_PERMISSIONS) VALUES(@company,@username,@fullName,@hash,@role,@extra,COALESCE(@brandMap,N'{}'),COALESCE(@permissions,N'{}'))`);
     return res.status(201).json({ created: true });
   } catch (error) {
     if (error.number === 2627 || error.number === 2601) return res.status(409).json({ error: 'El usuario ya existe' });
@@ -118,12 +119,13 @@ router.put('/:id', async (req, res, next) => {
     const company = await pool.request().input('id', sql.Int, companyId).query('SELECT ID_EMPRESA FROM dbo.EMPRESAS WHERE ID_EMPRESA=@id AND ACTIVE=1');
     if (!company.recordset.length) return res.status(400).json({ error: 'Empresa inexistente o inactiva' });
     const result = await userScope(pool, req).input('id', sql.Int, id)
+      .input('permissions',sql.NVarChar(sql.MAX),require('../services/grid-permissions').serializePermissions(req,companyId))
       .input('brandMap',sql.NVarChar(sql.MAX),serializeBrands(req,companyId))
       .input('extra',sql.NVarChar(sql.MAX),await extraCompanies(pool,req,companyId))
       .input('target', sql.Int, companyId).input('username', sql.VarChar(80), username)
       .input('name', sql.VarChar(150), fullName).input('role', sql.VarChar(20), role)
       .query(`UPDATE dbo.USERS SET USERNAME=@username,FULL_NAME=@name,ID_EMPRESA=@target,ROLE=@role,UPDATED_AT=SYSDATETIME(),
-        BRANDS_BY_COMPANY=COALESCE(@brandMap,BRANDS_BY_COMPANY),EXTRA_COMPANIES=COALESCE(@extra,CASE WHEN ID_EMPRESA=@target THEN EXTRA_COMPANIES ELSE N'[]' END)
+        GRID_PERMISSIONS=COALESCE(@permissions,GRID_PERMISSIONS),BRANDS_BY_COMPANY=COALESCE(@brandMap,BRANDS_BY_COMPANY),EXTRA_COMPANIES=COALESCE(@extra,CASE WHEN ID_EMPRESA=@target THEN EXTRA_COMPANIES ELSE N'[]' END)
         OUTPUT INSERTED.ID_USER WHERE ID_USER=@id AND ${scope} AND IS_SUPERADMIN=0`);
     if (!result.recordset.length) return res.status(404).json({ error: 'Usuario inexistente o protegido' });
     res.json({ updated: true });

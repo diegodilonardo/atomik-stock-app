@@ -303,8 +303,32 @@ $('#changePasswordForm').addEventListener('submit', async event => {
 
 let editingUserId = null;
 let accountCompanies = [];
-let brandOptions={},brandSelection={};
+let brandOptions={},brandSelection={},gridPermissions={};
+const actionLabels={create:'Crear',edit:'Editar',archive:'Anular',schedule:'Programar',generate:'Generar ahora',email:'Enviar correo',draft:'Descargar correo'};
+function renderPermissions(){
+  const ids=checkedCompanies();
+  $('#gridPermissions').innerHTML=accountCompanies.filter(c=>ids.includes(c.ID_EMPRESA)).map(c=>{
+    const id=c.ID_EMPRESA;
+    const defaults=$('#newRole').value==='ADMIN'&&!brandSelection[id]?Object.keys(actionLabels):[];
+    const actions=gridPermissions[id]??defaults;
+    return '<section data-id="'+id+'"><strong>Grillas de stock &middot; '+escapeHtml(c.NOMBRE)+'</strong>'+
+      '<label><input type="checkbox" value="all" '+(actions.length===Object.keys(actionLabels).length?'checked':'')+'>Todas</label>'+
+      Object.entries(actionLabels).map(([k,v])=>'<label><input type="checkbox" value="'+k+'" '+(actions.includes(k)?'checked':'')+'>'+v+'</label>').join('')+
+      '<button class="secondary" type="button">Usar permisos del rol</button></section>';
+  }).join('');
+}
+$('#gridPermissions').addEventListener('change',({target})=>{
+  const section=target.closest('section');
+  gridPermissions[section.dataset.id]=target.value==='all'?(target.checked?Object.keys(actionLabels):[]):
+    Array.from(section.querySelectorAll('input:checked:not([value="all"])'),el=>el.value);
+  renderPermissions();
+});
+$('#gridPermissions').addEventListener('click',({target})=>{
+  if(target.tagName==='BUTTON'){delete gridPermissions[target.closest('section').dataset.id];renderPermissions();}
+});
+$('#newRole').addEventListener('change',renderPermissions);
 function renderBrands(){
+  renderPermissions();
   const ids=checkedCompanies();
   $('#brandAccess').innerHTML=accountCompanies.filter(c=>ids.includes(c.ID_EMPRESA)).map(c=>{
     const id=c.ID_EMPRESA, selected=brandSelection[id];
@@ -324,6 +348,7 @@ $('#brandAccess').addEventListener('change',event=>{
     all.checked=false;
     brandSelection[id]=Array.from(section.querySelectorAll('input:checked'),el=>el.value);
   }
+  renderPermissions();
 });
 $('#companyChecks').addEventListener('change',renderBrands);
 function renderCompanyChecks(ids = []) {
@@ -338,6 +363,7 @@ function checkedCompanies(){
 }
 $('#newUserCompany').addEventListener('change',()=>renderCompanyChecks(checkedCompanies()));
 function cancelUserEdit() {
+  gridPermissions={};
   brandSelection={};
   editingUserId = null;
   $('#userForm').reset();
@@ -387,7 +413,7 @@ async function loadUsers() {
     const ids=[user.ID_EMPRESA,...JSON.parse(user.EXTRA_COMPANIES || '[]')];
     return ids.map(id=>{
       const name=accountCompanies.find(c=>c.ID_EMPRESA===id)?.NOMBRE || user.COMPANY_NAME;
-      return map[id] ? name+' ('+map[id].join(', ')+' - Consulta)' : name+' (todas)';
+      return map[id] ? name+' ('+map[id].join(', ')+(JSON.parse(user.GRID_PERMISSIONS||'{}')[id]?.length?' - Grillas)':' - Consulta)') : name+' (todas)';
     }).join(' / ');
   }
   $('#userRows').innerHTML = result.data.map((user) => `<tr><td>${escapeHtml(user.USERNAME)}</td><td>${escapeHtml(user.FULL_NAME)}</td><td>${escapeHtml(companyNames(user))}</td><td>${user.IS_SUPERADMIN ? 'Superadministrador' : escapeHtml(user.ROLE)}</td>
@@ -399,6 +425,7 @@ async function loadUsers() {
   $$('.user-edit').forEach(button => button.addEventListener('click', () => {
     const user = result.data.find(item => item.ID_USER === Number(button.dataset.id));
     editingUserId = user.ID_USER;
+    gridPermissions=JSON.parse(user.GRID_PERMISSIONS||"{}");
     brandSelection=JSON.parse(user.BRANDS_BY_COMPANY || '{}');
     $('#newUsername').value = user.USERNAME;
     $('#newFullName').value = user.FULL_NAME;
@@ -454,7 +481,7 @@ async function createUser(event) {
 
       password: $('#newPassword').value, role: $('#newRole').value,
 
-      ...(state.user.isSuperAdmin ? { companyId: Number($('#newUserCompany').value), companyIds: checkedCompanies(), brandsByCompany:Object.fromEntries(Object.entries(brandSelection).filter(([id])=>checkedCompanies().includes(Number(id)))) } : {})
+      ...(state.user.isSuperAdmin ? { companyId: Number($('#newUserCompany').value), companyIds: checkedCompanies(), gridPermissions:Object.fromEntries(Object.entries(gridPermissions).filter(([id])=>checkedCompanies().includes(Number(id)))), brandsByCompany:Object.fromEntries(Object.entries(brandSelection).filter(([id])=>checkedCompanies().includes(Number(id)))) } : {})
 
     }) });
 
@@ -893,7 +920,19 @@ function normalizedRulesKey(rules) {
 
 
 
+function canGrid(action){return state.user?.gridActions?.includes(action)??(state.user?.role==='ADMIN');}
 function renderGridState() {
+  const manageable=Boolean(selectedGrid && selectedGrid.canManage!==false);
+  $('#gridEditor').classList.toggle('hidden',!['create','edit','archive'].some(canGrid));
+  $('#schedulePanel').classList.toggle('hidden',!['schedule','generate','email','draft'].some(canGrid));
+  for(const [id,key] of Object.entries({createGrid:'create',updateGrid:'edit',archiveGrid:'archive',saveSchedule:'schedule',generateGridNow:'generate',emailGridNow:'email',downloadGridEmail:'draft'})){
+    $('#'+id).classList.toggle('hidden',!canGrid(key));
+  }
+  $('#exportPath').readOnly=state.user?.role!=='ADMIN';
+  $('#scheduleHelp').classList.toggle('hidden',state.user?.role!=='ADMIN');
+  $('#gridEmailEnabled').disabled=!canGrid('email')||!canGrid('schedule');
+  for(const id of ['exportTime','exportEnabled','gridEmailRecipients','gridEmailSubject','gridEmailBody'])$('#'+id).disabled=!canGrid('schedule');
+
   const rules = selectedGrid?.rules;
   const parts = [];
   if (rules) {
@@ -912,11 +951,11 @@ function renderGridState() {
   }).join('') : '<span>Todos los productos</span>') : '';
 
 
-  $('#gridSchedule').disabled = !selectedGrid;
+  $('#gridSchedule').disabled = !manageable;
 
-  $('#updateGrid').disabled = !selectedGrid;
+  $('#updateGrid').disabled = !manageable;
 
-  $('#archiveGrid').disabled = !selectedGrid;
+  $('#archiveGrid').disabled = !manageable;
 
   $('#downloadGrid').classList.toggle('hidden', !selectedGrid);
 
@@ -932,7 +971,7 @@ function renderGridState() {
 
   const changed = normalizedRulesKey(currentRules()) !== normalizedRulesKey(selectedGrid.rules)
 
-    || (state.user?.role === 'ADMIN' && $('#gridName').value.trim() !== selectedGrid.NAME);
+    || (canGrid('edit') && $('#gridName').value.trim() !== selectedGrid.NAME);
 
   $('#gridStatus').textContent = changed
 
@@ -1100,7 +1139,8 @@ function renderSchedule() {
   $('#exportTime').value = selectedGrid?.EXPORT_TIME || '08:00';
 
   $('#exportPath').value = selectedGrid?.EXPORT_DIRECTORY || selectedGrid?.EXPORT_PATH || '';
-  $('#gridEmailEnabled').checked=Boolean(selectedGrid?.EMAIL_ENABLED);
+  if(state.user?.role!=='ADMIN')$('#exportPath').placeholder='Carpeta personal en el servidor';
+  $('#gridEmailEnabled').checked=canGrid('email')&&Boolean(selectedGrid?.EMAIL_ENABLED);
   $('#gridEmailRecipients').value=selectedGrid?.EMAIL_RECIPIENTS||'';
   $('#gridEmailSubject').value=selectedGrid?.EMAIL_SUBJECT||'';
   $('#gridEmailBody').value=selectedGrid?.EMAIL_BODY||'';
