@@ -1,3 +1,4 @@
+const {bindAccess,brandCondition,priceCondition}=require('./brand-access');
 const { sql, getPool } = require('../db/pool');
 
 function invalid(message) { return Object.assign(new Error(message), { status: 400 }); }
@@ -53,7 +54,7 @@ const FROM_WHERE = `FROM dbo.STOCK_CURRENT S
   LEFT JOIN dbo.STOCK_PRICES P ON P.ID_EMPRESA=S.ID_EMPRESA AND P.COD_ALFA=S.COD_ALFA
     AND P.DEPOSITO=S.DEPOSITO AND P.NIVEL=S.NIVEL AND P.LISTA=@priceList AND P.VERSION=@priceVersion
   LEFT JOIN dbo.PRODUCT_CLASSIFICATION C ON C.ID_EMPRESA=S.ID_EMPRESA AND C.COD_ALFA=S.COD_ALFA
-  WHERE S.ID_EMPRESA=@company
+  WHERE S.ID_EMPRESA=@company AND ${brandCondition('S.')}
     AND (@priceList=N'' OR P.COD_ALFA IS NOT NULL)
     AND (@rubros=N'[]' OR S.RUBRO IN (SELECT value FROM OPENJSON(@rubros)))
     AND (@brands=N'[]' OR COALESCE(NULLIF(S.MARCA,''),N'Sin marca') IN (SELECT value FROM OPENJSON(@brands)))
@@ -102,8 +103,8 @@ function bindRules(request, companyId, rules) {
 
 async function queryStock(company, rules, pagination = null) {
   const pool = await getPool();
-  rules = await validatePriceList(company.ID_EMPRESA, rules);
-  const request = bindRules(pool.request(), company.ID_EMPRESA, rules)
+  rules = await validatePriceList(company.ID_EMPRESA, rules,company);
+  const request = bindRules(bindAccess(pool.request(),company), company.ID_EMPRESA, rules)
     .input('factor', sql.Decimal(9,4), company.PUBLIC_PRICE_FACTOR);
   let limit = '';
   if (pagination) {
@@ -126,11 +127,11 @@ async function queryStock(company, rules, pagination = null) {
   return { data, total: result.recordsets[0][0].TOTAL };
 }
 
-async function validatePriceList(companyId, rules = {}) {
+async function validatePriceList(companyId, rules = {},company={}) {
   const r = normalizeRules(rules);
   const pool = await getPool();
-  const rows = (await pool.request().input('company', sql.Int, companyId)
-    .query('SELECT DISTINCT LISTA,VERSION FROM dbo.STOCK_PRICES WHERE ID_EMPRESA=@company')).recordset;
+  const rows = (await bindAccess(pool.request(),company).input('company', sql.Int, companyId)
+    .query(`SELECT DISTINCT LISTA,VERSION FROM dbo.STOCK_PRICES P WHERE ID_EMPRESA=@company AND ${priceCondition}`)).recordset;
   if (rows.length === 1 && !r.priceList) r.priceList = JSON.stringify([rows[0].LISTA, rows[0].VERSION]);
   if (rows.length > 1 && !r.priceList) throw invalid('Seleccione una lista de precios y su version');
   if (r.priceList && !rows.some(row => JSON.stringify([row.LISTA, row.VERSION]) === r.priceList)) throw invalid('La lista y version elegidas no estan disponibles. Revise la grilla.');

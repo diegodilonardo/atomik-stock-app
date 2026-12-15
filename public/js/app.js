@@ -153,7 +153,7 @@ async function showApp() {
   document.body.classList.toggle('is-consultation', state.user.role !== 'ADMIN');
   $('#fashionButton').classList.toggle('hidden', !state.user.fashionEnabled);
   $('#fashionButton').href = '/moda.html' + (viewCompanyId ? '?company=' + encodeURIComponent(viewCompanyId) : '');
-  $('#meliButton').classList.toggle('hidden', String(state.user.companyCode) !== '0');
+  $('#meliButton').classList.toggle('hidden', String(state.user.companyCode) !== '0' || Boolean(state.user.brandRestricted));
   $('#meliButton').href = '/meli.html' + (viewCompanyId ? '?company=' + encodeURIComponent(viewCompanyId) : '');
 
   $$('.admin-only').forEach((element) => element.classList.toggle('hidden', state.user.role !== 'ADMIN'));
@@ -172,7 +172,7 @@ async function login(event) {
 
     if (viewCompanyId) { location.assign(location.pathname); return; }
 
-    state.user = data.user; state.page = 1; state.type = ''; $('#searchInput').value = ''; await showApp(); await Promise.all([loadSummary(), loadStock()]);
+    state.user = (await api('/api/auth/me')).user; state.page = 1; state.type = ''; $('#searchInput').value = ''; await showApp(); await Promise.all([loadSummary(), loadStock()]);
 
   } catch (error) { $('#loginError').textContent = error.message; }
 
@@ -303,17 +303,42 @@ $('#changePasswordForm').addEventListener('submit', async event => {
 
 let editingUserId = null;
 let accountCompanies = [];
+let brandOptions={},brandSelection={};
+function renderBrands(){
+  const ids=checkedCompanies();
+  $('#brandAccess').innerHTML=accountCompanies.filter(c=>ids.includes(c.ID_EMPRESA)).map(c=>{
+    const id=c.ID_EMPRESA, selected=brandSelection[id];
+    const names=[...new Set([...(brandOptions[id]||[]),...(selected||[])])];
+    return '<section data-company="'+id+'"><strong>'+escapeHtml(c.NOMBRE)+'</strong>'+
+      '<label><input type="checkbox" data-all '+(selected?'':'checked')+'>Todas las marcas</label>'+
+      names.map(name=>'<label><input type="checkbox" value="'+escapeHtml(name)+'" '+(selected?.includes(name)?'checked':'')+'>'+escapeHtml(name)+'</label>').join('')+'</section>';
+  }).join('');
+}
+$('#brandAccess').addEventListener('change',event=>{
+  const input=event.target,section=input.closest('section'),id=section.dataset.company;
+  const all=section.querySelector('[data-all]');
+  if(input===all && all.checked){
+    delete brandSelection[id];
+    section.querySelectorAll('input:not([data-all])').forEach(el=>el.checked=false);
+  }else{
+    all.checked=false;
+    brandSelection[id]=Array.from(section.querySelectorAll('input:checked'),el=>el.value);
+  }
+});
+$('#companyChecks').addEventListener('change',renderBrands);
 function renderCompanyChecks(ids = []) {
   const home = Number($('#newUserCompany').value);
   $('#companyChecks').innerHTML = accountCompanies.map(({ID_EMPRESA:id,NOMBRE,CODIGO}) =>
     `<label><input type="checkbox" value="${id}" ${id===home?'checked disabled':ids.includes(id)?'checked':''}>
       ${escapeHtml(NOMBRE)} (${escapeHtml(CODIGO)})${id===home?' · Inicial':''}</label>`).join('');
+  renderBrands();
 }
 function checkedCompanies(){
   return Array.from($$('#companyChecks input:checked'), input => Number(input.value));
 }
 $('#newUserCompany').addEventListener('change',()=>renderCompanyChecks(checkedCompanies()));
 function cancelUserEdit() {
+  brandSelection={};
   editingUserId = null;
   $('#userForm').reset();
   $('#newUserCompany').value = String(state.user.companyId);
@@ -339,6 +364,13 @@ async function loadUsers() {
     const companies = (await api('/api/users/companies')).data;
 
     accountCompanies = companies;
+    $('#brandAccessStatus').textContent='Cargando marcas...';
+    api('/api/users/brands').then(({data,warnings=[]})=>{
+      brandOptions=data;
+      $('#brandAccessStatus').textContent=warnings.length?'No se pudieron cargar las marcas de moda de '+warnings.join(', '):'';
+      renderBrands();
+    }).catch(()=>$('#brandAccessStatus').textContent='No se pudieron cargar las marcas.');
+
     const selected = editingUserId ? $('#newUserCompany').value : String(state.user.companyId);
 
     $('#newUserCompany').innerHTML = companies.map(company => `<option value="${company.ID_EMPRESA}">${escapeHtml(company.NOMBRE)} (${escapeHtml(company.CODIGO)})</option>`).join('');
@@ -348,8 +380,16 @@ async function loadUsers() {
 
   }
 
-  const companyNames = user => user.IS_SUPERADMIN ? 'Todas' : [user.COMPANY_NAME,
-    ...accountCompanies.filter(c=>JSON.parse(user.EXTRA_COMPANIES || '[]').includes(c.ID_EMPRESA)).map(c=>c.NOMBRE)].join(', ');
+  function companyNames(user){
+    if(user.IS_SUPERADMIN)return 'Todas';
+    if(!superAdmin)return state.user?.companyName || user.COMPANY_NAME;
+    const map=JSON.parse(user.BRANDS_BY_COMPANY || '{}');
+    const ids=[user.ID_EMPRESA,...JSON.parse(user.EXTRA_COMPANIES || '[]')];
+    return ids.map(id=>{
+      const name=accountCompanies.find(c=>c.ID_EMPRESA===id)?.NOMBRE || user.COMPANY_NAME;
+      return map[id] ? name+' ('+map[id].join(', ')+' - Consulta)' : name+' (todas)';
+    }).join(' / ');
+  }
   $('#userRows').innerHTML = result.data.map((user) => `<tr><td>${escapeHtml(user.USERNAME)}</td><td>${escapeHtml(user.FULL_NAME)}</td><td>${escapeHtml(companyNames(user))}</td><td>${user.IS_SUPERADMIN ? 'Superadministrador' : escapeHtml(user.ROLE)}</td>
 
     <td class="${user.ACTIVE ? 'status-active' : 'status-inactive'}">${user.ACTIVE ? 'Activo' : 'Inactivo'}</td>
@@ -359,6 +399,7 @@ async function loadUsers() {
   $$('.user-edit').forEach(button => button.addEventListener('click', () => {
     const user = result.data.find(item => item.ID_USER === Number(button.dataset.id));
     editingUserId = user.ID_USER;
+    brandSelection=JSON.parse(user.BRANDS_BY_COMPANY || '{}');
     $('#newUsername').value = user.USERNAME;
     $('#newFullName').value = user.FULL_NAME;
     $('#newRole').value = user.ROLE;
@@ -413,7 +454,7 @@ async function createUser(event) {
 
       password: $('#newPassword').value, role: $('#newRole').value,
 
-      ...(state.user.isSuperAdmin ? { companyId: Number($('#newUserCompany').value), companyIds: checkedCompanies() } : {})
+      ...(state.user.isSuperAdmin ? { companyId: Number($('#newUserCompany').value), companyIds: checkedCompanies(), brandsByCompany:Object.fromEntries(Object.entries(brandSelection).filter(([id])=>checkedCompanies().includes(Number(id)))) } : {})
 
     }) });
 

@@ -5,6 +5,7 @@ const {fields,settings}=require('../services/meli-settings');
 const current=company=>settings(company.MELI_SETTINGS?JSON.parse(company.MELI_SETTINGS):null);
 const {sql,getPool}=require('../db/pool');
 const router=express.Router(),sessions=new Map();
+router.use((req,res,next)=>req.company.allowedBrands?res.sendStatus(403):next());
 const fail=message=>Object.assign(new Error(message),{status:400});
 router.use((req,res,next)=>String(req.company.CODIGO)==='0'?next():res.status(403).json({error:'Esta exportación está disponible para ATOMIK.'}));
 router.get('/settings',(req,res)=>res.json({fields,values:current(req.company),editable:req.user.role==='ADMIN'}));

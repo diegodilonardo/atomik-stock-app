@@ -22,7 +22,7 @@ router.get('/simple', async (req, res, next) => {
 
 router.get('/download', async (req, res, next) => {
   try {
-    const grid = req.query.gridId ? await getGrid(req.user.companyId, req.query.gridId) : null;
+    const grid = req.query.gridId ? await getGrid(req.user.companyId, req.query.gridId, req.company) : null;
     const rules = grid ? grid.rules : normalizeRules(req.query);
     const { data } = await queryStock(req.company, rules);
     const workbook = await buildWorkbook(req.company, data, rules.excelColumns);

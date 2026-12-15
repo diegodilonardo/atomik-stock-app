@@ -96,3 +96,11 @@ tbody tr:hover { background:#f3f7fb; }
 #userForm { grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); }
 #userForm .user-actions { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:8px; }
 
+
+#brandAccess section { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:10px 0; border-top:1px solid #cfdeeb; }
+#brandAccess strong { min-width:100px; }
+#brandAccess label { display:flex; align-items:center; gap:6px; border-radius:6px; padding:6px; background:white; }
+#brandAccess label:has(:checked) { background:#dceeff; color:#12497b; }
+#brandAccess input { margin:0; width:16px; height:16px; padding:0; }
+
+.users-table td:nth-child(3) { white-space:normal; min-width:150px; overflow-wrap:anywhere; }

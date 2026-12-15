@@ -2,7 +2,7 @@ const express = require('express');
 const { sql, getPool } = require('../db/pool');
 const { requireRole } = require('../middleware/auth');
 const { normalizeRules, invalid, validatePriceList } = require('../services/stock-rules');
-const { getGrid, serializeGrid } = require('../services/grid-service');
+const { getGrid, serializeGrid, scopedGrid } = require('../services/grid-service');
 const router = express.Router();
 const { validateSchedule } = require('../services/grid-scheduler');
 const { withCompanyLock } = require('../services/daily-job');
@@ -56,12 +56,12 @@ router.get('/', async (req, res, next) => {
     const pool = await getPool();
     const result = await pool.request().input('company', sql.Int, req.user.companyId)
       .query('SELECT * FROM dbo.STOCK_GRIDS WHERE ID_EMPRESA=@company AND ACTIVE=1 ORDER BY NAME');
-    res.json({ data: result.recordset.map(serializeGrid) });
+    res.json({ data: result.recordset.map(serializeGrid).map(grid=>scopedGrid(grid,req.company)).filter(Boolean) });
   } catch (error) { next(error); }
 });
 
 router.get('/:id', async (req, res, next) => {
-  try { res.json(await getGrid(req.user.companyId, req.params.id)); } catch (error) { next(error); }
+  try { res.json(await getGrid(req.user.companyId, req.params.id, req.company)); } catch (error) { next(error); }
 });
 
 function validateBody(body) {

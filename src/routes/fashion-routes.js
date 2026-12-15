@@ -1,9 +1,14 @@
+const {visibleProducts}=require('../services/brand-access');
 const express = require('express');
 const { sql, getPool } = require('../db/pool');
 const { requireRole } = require('../middleware/auth');
-const { loadMaster, validateSelection, invalid } = require('../services/fashion-master');
+const { loadMaster:readMaster, validateSelection, invalid } = require('../services/fashion-master');
 const { buildFashionWorkbook } = require('../services/fashion-excel');
 const { priceFashionProducts } = require('../services/fashion-prices');
+async function loadMaster(refresh,company){
+  const master=await readMaster(refresh,company);
+  return {...master,products:visibleProducts(master.products,company)};
+}
 const router = express.Router();
 router.use((req, res, next) => {
   if (!require('../services/fashion-source').fashionEnabled(req.company)) return res.status(403).json({ error: 'La empresa no tiene configurado un maestro de moda.' });
@@ -25,7 +30,12 @@ router.get('/grids', async (req, res, next) => {
     const pool = await getPool();
     const result = await pool.request().input('company', sql.Int, req.user.companyId)
       .query('SELECT * FROM dbo.FASHION_GRIDS WHERE ID_EMPRESA=@company AND ACTIVE=1 ORDER BY NAME');
-    res.json({ data: result.recordset.map(serialize) });
+    let data=result.recordset.map(serialize);
+    if(req.company.allowedBrands){
+      const ids=new Set((await loadMaster(false,req.company)).products.map(p=>p.id));
+      data=data.filter(grid=>grid.items.length && grid.items.every(i=>ids.has(i.id)));
+    }
+    res.json({data});
   } catch (error) { next(error); }
 });
 for (const method of ['post', 'put']) router[method](method === 'post' ? '/grids' : '/grids/:id', requireRole('ADMIN'), async (req, res, next) => {
