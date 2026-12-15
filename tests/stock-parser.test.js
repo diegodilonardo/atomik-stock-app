@@ -116,3 +116,10 @@ test('GYD WAKE de 89 campos conserva talles, datos de foto y lista', () => {
   extra[47]='1';
   assert.throws(()=>parseStockText(extra.join('|'),'70000'),/columna adicional/);
 });
+test('WAKE de 90 campos conserva temporada, año y lista', () => {
+  const values = wakeLine().split('|');
+  values.splice(80,0,'1');
+  const [row] = parseStockText(values.join('|'),'70000');
+  assert.deepEqual([row.colorc,row.cod_tem,row.cod_anio,row.modc,row.marca,row.lista,row.version],
+    ['15','1','26','150197','WAKE','03','2']);
+});

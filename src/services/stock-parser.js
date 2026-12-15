@@ -35,7 +35,8 @@ function toDecimal(value, field, lineNumber) {
 function parseLine(line, lineNumber, companyCode) {
   const values = line.split('|');
   const gyd = String(companyCode) === '70000';
-  if (gyd && values.length === 89) {
+  if (gyd && (values.length === 89 || values.length === 90)) {
+    const missingSeason = values.length === 89;
     // WAKE intercala ocho columnas después de los talles 38 a 45.
     for (let index = 61; index >= 47; index -= 2) {
       if (Number(values[index]) !== 0) {
@@ -43,8 +44,7 @@ function parseLine(line, lineNumber, companyCode) {
       }
       values.splice(index, 1);
     }
-    // La exportación pasa directamente de COLORC a COD_ANIO.
-    values.splice(EXTENDED_FIELDS.indexOf('cod_tem'), 0, '');
+    if (missingSeason) values.splice(EXTENDED_FIELDS.indexOf('cod_tem'), 0, '');
   }
   const shortGyd = gyd && values.length === 72;
   if (!shortGyd && ![74, 78, FIELDS.length, EXTENDED_FIELDS.length].includes(values.length)) {
