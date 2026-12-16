@@ -11,7 +11,7 @@ function scopedGrid(grid,company){
   const {brandName}=require('./brand-access');
   const brand=grid.rules.brand.filter(name=>company.allowedBrands.includes(brandName(name)));
   if(grid.rules.brand.length&&!brand.length)return null;
-  return {ID_GRID:grid.ID_GRID,NAME:grid.NAME,VERSION:grid.VERSION,rules:{...grid.rules,brand}};
+  return {ID_GRID:grid.ID_GRID,NAME:grid.NAME,PDF_GROUPING:grid.PDF_GROUPING,VERSION:grid.VERSION,rules:{...grid.rules,brand}};
 }
 
 async function getGrid(companyId, id, company) {

@@ -1,0 +1,58 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {buildStockPdf,reportLines}=require('../src/services/stock-pdf');
+const company={ID_EMPRESA:3,NOMBRE:'GYD'};
+const row={ID_EMPRESA:3,DET_LINEA:'CASUAL',NIVEL:900,MODC:'100',DMODC:'WKC',COLORC:'01',TALLC:'38',STOCK:2,PRECIO:100,PARES:1};
+test('cada línea empieza en página nueva y ordena sus modelos y colores',async()=>{
+  const rows=[{...row,DMODC:'WKC10'},{...row,DET_LINEA:'SPORT'},
+    {...row,DMODC:'WKC2',DCOLORC:'ROJO'},{...row,DMODC:'WKC2',DCOLORC:'AZUL'}];
+  assert.deepEqual(reportLines(rows).get('CASUAL').map(({r})=>[r.DMODC,r.DCOLORC]),
+    [['WKC2','AZUL'],['WKC2','ROJO'],['WKC10',undefined]]);
+  const pdf=await buildStockPdf(company,rows,'WAKE',['model','wholesale'],'line');
+  assert.equal(pdf.toString('latin1').match(/\/Type \/Page\b/g).length,2);
+});
+test('agrupa talles y depósitos, preserva precios y calcula módulos completos',()=>{
+  const items=reportLines([row,{...row,TALLC:'39'},{...row,DEPOSITO:8},{...row,PRECIO:150},
+    {...row,NIVEL:950,PARES:12,PRECIO:1200},{...row,DET_LINEA:'OTRA'}]);
+  assert.equal(items.size,2);
+  const [single,other,module]=items.get('CASUAL');
+  assert.equal(single.sizes.get('38'),4);
+  assert.equal(single.stock,6);
+  assert.equal(other.amount,300);
+  assert.equal(module.amount,2400);
+  assert.equal(module.pairs,24);
+});
+test('PDF de grilla con stock oculto, aislamiento y control de grillas vacías',async()=>{
+  const buffer=await buildStockPdf(company,[row],'WAKE',['model','hideStockSingles']);
+  assert.equal(buffer.subarray(0,5).toString(),'%PDF-');
+  await assert.rejects(buildStockPdf(company,[{...row,ID_EMPRESA:2}],'WAKE'),/Empresa/);
+  await assert.rejects(buildStockPdf(company,[],'WAKE'),{status:400});
+});
+test('agrupación opcional por grilla y envío conjunto sin SMTP real',async t=>{
+  const {files,generate}=require('../src/services/grid-files');
+  const {sendGridEmail,buildGridDraft}=require('../src/services/grid-email');
+  const fs=require('node:fs/promises'),path=require('node:path');
+  const dir=await fs.mkdtemp(path.join(require('node:os').tmpdir(),'grilla-'));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  const grid={NAME:'WAKE',EXPORT_PATH:path.join(dir,'wake.xlsx'),rules:{excelColumns:['model']},
+    EXPORT_STATUS:'SUCCESS',EMAIL_RECIPIENTS:'test@example.com'};
+  assert.deepEqual(files(grid),[grid.EXPORT_PATH]);
+  assert.throws(()=>files({...grid,EXPORT_FORMAT:'otro'}));
+  const rows=[row,{...row,DET_LINEA:'OTRA',DGRUPO:'A',DSUBGRUPO:'B',LICENCIA:'C'}];
+  for(const key of ['none','line','group','subgroup','license']){
+    const pdf=await buildStockPdf(company,rows,'WAKE',['model'],key);
+    assert.equal(pdf.toString('latin1').match(/\/Type \/Page\b/g).length,key==='none'?1:2);
+  }
+  grid.EXPORT_FORMAT='pdf';
+  await generate(company,grid,rows);
+  assert.deepEqual(await fs.readdir(dir),['wake.pdf']);
+  grid.EXPORT_FORMAT='both';
+  await generate({...company,SOURCE_FILE:'test'},grid,rows);
+  const draft=await buildGridDraft(company,grid);
+  assert.equal(draft.toString().match(/Content-Disposition: attachment/g).length,2);
+  let sent;
+  await sendGridEmail(company,grid,{SMTP_HOST:'example.com',SMTP_FROM:'a@example.com'},()=>({
+    sendMail:async m=>{sent=m;return {};},close(){}
+  }));
+  assert.deepEqual(sent.attachments.map(a=>a.filename),['wake.xlsx','wake.pdf']);
+});

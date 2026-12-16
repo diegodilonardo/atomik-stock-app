@@ -35,6 +35,7 @@ function toDecimal(value, field, lineNumber) {
 function parseLine(line, lineNumber, companyCode) {
   const values = line.split('|');
   const gyd = String(companyCode) === '70000';
+  const extra = values.length===84 || (gyd && [91,92].includes(values.length)) ? values.splice(-2) : null;
   if (gyd && (values.length === 89 || values.length === 90)) {
     const missingSeason = values.length === 89;
     // WAKE intercala ocho columnas después de los talles 38 a 45.
@@ -51,7 +52,8 @@ function parseLine(line, lineNumber, companyCode) {
     throw new Error(`Linea ${lineNumber}: se esperaban 74, 78 o 79 campos, o 82 con MARCA, LISTA y VERSION; llegaron ${values.length}`);
   }
 
-  const row = {};
+  const row = extra ? {dgrupo:extra[0].trim()||null,dsubgrupo:extra[1].trim()||null} : {};
+  if(extra?.some(v=>v.trim().length>150))throw new Error('Grupo o subgrupo demasiado largo');
   // GYD termina en DTOESP. El formato anterior de 74 agrega P_BAS y ESTADIO.
   const fields = shortGyd || values.length === 74 ? LEGACY_FIELDS : values.length === 82 ? EXTENDED_FIELDS : FIELDS;
   fields.forEach((field, index) => {

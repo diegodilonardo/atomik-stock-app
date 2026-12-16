@@ -19,17 +19,19 @@ router.put('/:id/schedule', permit('schedule'), async (req, res, next) => {
       if(email.enabled&&!req.user.gridActions.includes('email'))throw denied();
       const delegated=req.user.role!=='ADMIN';
       const path=delegated?require('node:path').resolve(__dirname,'../../output/grillas',String(req.user.companyId),String(req.user.id),grid.ID_GRID+'.xlsx'):req.body.path;
+      const {format,grouping}=require('../services/grid-files').options(req.body.format??grid.EXPORT_FORMAT,req.body.grouping??grid.PDF_GROUPING);
       const schedule=validateSchedule({...req.body,path},grid);
       const pool = await getPool();
       return pool.request().input('company', sql.Int, req.user.companyId).input('id', sql.Int, Number(req.params.id))
         .input('version', sql.Int, req.body.version).input('user', sql.Int, req.user.id)
         .input('owner',sql.Int,delegated?req.user.id:null)
+        .input('format',sql.VarChar(5),format).input('grouping',sql.VarChar(10),grouping)
         .input('enabled', sql.Bit, schedule.enabled).input('time', sql.Char(5), schedule.time)
         .input('path', sql.NVarChar(400), schedule.path)
         .input('subject',sql.NVarChar(250),content.subject).input('body',sql.NVarChar(sql.MAX),content.text)
         .input('directory',sql.NVarChar(400),schedule.directory||null)
         .input('emailEnabled',sql.Bit,email.enabled).input('recipients',sql.NVarChar(4000),email.recipients)
-        .query(`UPDATE dbo.STOCK_GRIDS SET SCHEDULE_OWNER=@owner,EXPORT_STATUS=CASE WHEN ISNULL(EXPORT_PATH,'')<>ISNULL(@path,'') THEN NULL ELSE EXPORT_STATUS END,EXPORT_ENABLED=@enabled,EXPORT_TIME=@time,EXPORT_PATH=@path,EXPORT_DIRECTORY=@directory,EMAIL_ENABLED=@emailEnabled,EMAIL_RECIPIENTS=@recipients,EMAIL_SUBJECT=@subject,EMAIL_BODY=@body,
+        .query(`UPDATE dbo.STOCK_GRIDS SET SCHEDULE_OWNER=@owner,EXPORT_FORMAT=@format,PDF_GROUPING=@grouping,EXPORT_STATUS=CASE WHEN EXPORT_FORMAT<>@format OR PDF_GROUPING<>@grouping OR ISNULL(EXPORT_PATH,'')<>ISNULL(@path,'') THEN NULL ELSE EXPORT_STATUS END,EXPORT_ENABLED=@enabled,EXPORT_TIME=@time,EXPORT_PATH=@path,EXPORT_DIRECTORY=@directory,EMAIL_ENABLED=@emailEnabled,EMAIL_RECIPIENTS=@recipients,EMAIL_SUBJECT=@subject,EMAIL_BODY=@body,
           UPDATED_BY=@user,UPDATED_AT=SYSDATETIME(),VERSION=VERSION+1
           OUTPUT INSERTED.* WHERE ID_EMPRESA=@company AND ID_GRID=@id AND ACTIVE=1 AND VERSION=@version`);
     });

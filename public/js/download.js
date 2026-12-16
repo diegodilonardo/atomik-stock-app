@@ -1,5 +1,5 @@
 (() => {
-  const links = ['downloadView', 'downloadGrid', 'downloadSimple'].filter(id => document.getElementById(id)).map(id => document.getElementById(id));
+  const links = ['downloadView', 'downloadGrid', 'downloadGridPdf', 'downloadSimple'].filter(id => document.getElementById(id)).map(id => document.getElementById(id));
   const panel = document.getElementById('downloadProgress');
   const label = document.getElementById('downloadStatus');
   const bar = document.getElementById('downloadBar');
@@ -10,14 +10,16 @@
     event.preventDefault();
     if (busy) return false;
     busy = true;
+    const pdf = event.currentTarget.id === 'downloadGridPdf';
+    const format = pdf ? 'PDF' : 'Excel';
     const href = event.currentTarget.href;
     links.forEach(link => { link.setAttribute('aria-disabled', 'true'); link.classList.add('download-busy'); });
     panel.classList.remove('hidden');
     bar.removeAttribute('value');
     const started = Date.now();
-    const preparing = () => { label.textContent = `${prefix}Preparando Excel… ${Math.floor((Date.now() - started) / 1000)} s. Mantené esta pestaña abierta; las fotos pueden demorar.`; };
+    const preparing = () => { label.textContent = `${prefix}Preparando ${format}… ${Math.floor((Date.now() - started) / 1000)} s. Mantené esta pestaña abierta; las fotos pueden demorar.`; };
     preparing();
-    if (event.currentTarget.id === 'downloadGrid' || prefix) {
+    if (event.currentTarget.id === 'downloadGrid' || pdf || prefix) {
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
     const timer = setInterval(preparing, 1000);
@@ -27,7 +29,7 @@
       clearInterval(timer);
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
-        throw new Error(error.error || 'No se pudo generar el Excel. Intentá nuevamente.');
+        throw new Error(error.error || 'No se pudo generar el archivo. Intentá nuevamente.');
       }
       const total = Number(response.headers.get('Content-Length'));
       const reader = response.body.getReader();
@@ -40,20 +42,20 @@
         if (total > 0) {
           const percent = Math.min(99, Math.floor(received / total * 100));
           bar.value = percent;
-          label.textContent = `${prefix}Descargando Excel… ${percent}%`;
-        } else label.textContent = `${prefix}Descargando Excel… ${(received / 1024 / 1024).toFixed(1)} MB recibidos`;
+          label.textContent = `${prefix}Descargando ${format}… ${percent}%`;
+        } else label.textContent = `${prefix}Descargando ${format}… ${(received / 1024 / 1024).toFixed(1)} MB recibidos`;
       }
       const disposition = response.headers.get('Content-Disposition') || '';
       const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
-      let filename = 'Grilla-stock.xlsx';
+      let filename = pdf ? 'Grilla-stock.pdf' : 'Grilla-stock.xlsx';
       if (encodedName) { try { filename = decodeURIComponent(encodedName); } catch {} }
-      const url = URL.createObjectURL(new Blob(chunks, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      const url = URL.createObjectURL(new Blob(chunks, { type: pdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
       const anchor = document.createElement('a');
       anchor.href = url; anchor.download = filename;
       document.body.appendChild(anchor); anchor.click(); anchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       bar.value = 100;
-      label.textContent = prefix + '100% — Excel recibido. Revisá las descargas del navegador para abrirlo.';
+      label.textContent = prefix + '100% — ' + format + ' recibido. Revisá las descargas del navegador para abrirlo.';
       return true;
     } catch (error) {
       bar.removeAttribute('value');

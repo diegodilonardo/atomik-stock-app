@@ -4,7 +4,7 @@ const { getCompany, normalizeFile } = require('./company-service');
 const { queryStock, invalid } = require('./stock-rules');
 const { getGrid } = require('./grid-service');
 const { withCompanyLock } = require('./daily-job');
-const { replaceSharedExcel } = require('./excel-service');
+const { generate } = require('./grid-files');
 const logger = require('../utils/logger');
 const TIMEZONE = 'America/Argentina/Buenos_Aires';
 
@@ -68,7 +68,7 @@ async function runScheduledExports(now = new Date()) {
           await require("./grid-permissions").verifySchedule(pool,grid);
           await refreshExportPath(pool,grid);
           const { data } = await queryStock(company, grid.rules);
-          await replaceSharedExcel({ ...company, EXCEL_PATH: grid.EXPORT_PATH }, data, grid.rules.excelColumns);
+          await generate(company,grid,data);
         } catch (failure) { error = String(failure.message).slice(0, 2000); }
         await pool.request().input('id', sql.Int, grid.ID_GRID).input('error', sql.NVarChar(2000), error)
           .query(`UPDATE dbo.STOCK_GRIDS SET EXPORT_STATUS=CASE WHEN @error IS NULL THEN 'SUCCESS' ELSE 'ERROR' END,
@@ -80,7 +80,7 @@ async function runScheduledExports(now = new Date()) {
           await pool.request().input('id',sql.Int,grid.ID_GRID).input('error',sql.NVarChar(1000),mailError)
             .query(`UPDATE dbo.STOCK_GRIDS SET EMAIL_STATUS=CASE WHEN @error IS NULL THEN 'SENT' ELSE 'ERROR' END,
               EMAIL_ERROR=@error,EMAIL_SENT_AT=CASE WHEN @error IS NULL THEN SYSDATETIMEOFFSET() ELSE NULL END WHERE ID_GRID=@id`);
-          if(mailError)logger.warn({gridId:grid.ID_GRID},'Excel generado, correo no confirmado');
+          if(mailError)logger.warn({gridId:grid.ID_GRID},'Exportacion generada, correo no confirmado');
         }
         if (error) logger.error({ gridId: grid.ID_GRID, error }, 'Fallo la exportacion programada');
         else logger.info({ gridId: grid.ID_GRID }, 'Grilla exportada');

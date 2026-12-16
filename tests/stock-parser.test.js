@@ -123,3 +123,7 @@ test('WAKE de 90 campos conserva temporada, año y lista', () => {
   assert.deepEqual([row.colorc,row.cod_tem,row.cod_anio,row.modc,row.marca,row.lista,row.version],
     ['15','1','26','150197','WAKE','03','2']);
 });
+test('WAKE admite grupo y subgrupo después de versión',()=>{
+  const [row]=parseStockText(wakeLine()+'|ZAPATILLAS|URBANAS','70000');
+  assert.deepEqual([row.version,row.dgrupo,row.dsubgrupo],['2','ZAPATILLAS','URBANAS']);
+});

@@ -9,7 +9,7 @@ function harness(status='SUCCESS'){
  './grid-service':{getGrid:async(id)=>{assert.equal(id,2);return grid;}},
  './company-service':{getCompany:async(id)=>({ID_EMPRESA:id})},
  './stock-rules':{queryStock:async()=>({data:[]})},
- './excel-service':{replaceSharedExcel:async()=>calls.push('generate')},
+ './grid-files':{generate:async()=>calls.push('generate')},
  './smtp-settings':{settings:async(id)=>{assert.equal(id,2);return {SMTP_HOST:'company2'};}},
  './grid-email':{sendGridEmail:async(company,g,smtp)=>{assert.equal(smtp.SMTP_HOST,'company2');calls.push('email');}}
  };

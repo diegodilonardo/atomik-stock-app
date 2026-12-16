@@ -25,6 +25,14 @@ router.get('/download', async (req, res, next) => {
     const grid = req.query.gridId ? await getGrid(req.user.companyId, req.query.gridId, req.company) : null;
     const rules = grid ? grid.rules : normalizeRules(req.query);
     const { data } = await queryStock(req.company, rules);
+    if(req.query.format==='pdf'){
+      if(!grid)return res.status(400).json({error:'Elegí una grilla guardada.'});
+      const buffer=await require('../services/stock-pdf').buildStockPdf(req.company,data,grid.NAME,rules.excelColumns,req.query.grouping??grid.PDF_GROUPING);
+      const filename=grid.NAME.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_')+'.pdf';
+      res.setHeader('Content-Type','application/pdf');
+      res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(filename));
+      return res.send(buffer);
+    }
     const workbook = await buildWorkbook(req.company, data, rules.excelColumns);
     const filename = grid ? `${grid.NAME.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')}.xlsx`
       : path.win32.basename(req.company.EXCEL_PATH || `Stock-${req.company.CODIGO}.xlsx`);

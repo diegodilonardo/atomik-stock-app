@@ -933,7 +933,7 @@ function renderGridState() {
   $('#exportPath').readOnly=state.user?.role!=='ADMIN';
   $('#scheduleHelp').classList.toggle('hidden',state.user?.role!=='ADMIN');
   $('#gridEmailEnabled').disabled=!canGrid('email')||!canGrid('schedule');
-  for(const id of ['exportTime','exportEnabled','gridEmailRecipients','gridEmailSubject','gridEmailBody'])$('#'+id).disabled=!canGrid('schedule');
+  for(const id of ['exportFormat','pdfGrouping','exportTime','exportEnabled','gridEmailRecipients','gridEmailSubject','gridEmailBody'])$('#'+id).disabled=!canGrid('schedule');
 
   const rules = selectedGrid?.rules;
   const parts = [];
@@ -959,6 +959,9 @@ function renderGridState() {
 
   $('#archiveGrid').disabled = !manageable;
 
+  $('#manualGroupLabel').classList.toggle('hidden', !selectedGrid);
+  $('#pdfGrouping').disabled=!canGrid('schedule')||$('#exportFormat').value==='excel';
+  $('#downloadGridPdf').classList.toggle('hidden', !selectedGrid);
   $('#downloadGrid').classList.toggle('hidden', !selectedGrid);
 
   if (!selectedGrid) {
@@ -970,6 +973,9 @@ function renderGridState() {
   }
 
   $('#downloadGrid').href = `/api/export/download?gridId=${selectedGrid.ID_GRID}${viewCompanyId ? '&viewCompanyId=' + encodeURIComponent(viewCompanyId) : ''}`;
+
+  $('#manualGroup').value=selectedGrid?.PDF_GROUPING||'none';
+  updatePdfLink();
 
   const changed = normalizedRulesKey(currentRules()) !== normalizedRulesKey(selectedGrid.rules)
 
@@ -1128,7 +1134,17 @@ $('#archiveGrid').addEventListener('click', async () => {
 });
 
 let manualGridBusy=false;
+function updatePdfLink(){
+  $('#downloadGridPdf').href=$('#downloadGrid').href+'&format=pdf&grouping='+$('#manualGroup').value;
+}
+$('#manualGroup').addEventListener('change',updatePdfLink);
+$('#exportFormat').addEventListener('change',()=>{
+  $('#pdfGrouping').disabled=!canGrid('schedule')||$('#exportFormat').value==='excel';
+});
 function renderSchedule() {
+  $('#exportFormat').value=selectedGrid?.EXPORT_FORMAT||'excel';
+  $('#pdfGrouping').value=selectedGrid?.PDF_GROUPING||'none';
+  $('#pdfGrouping').disabled=!canGrid('schedule')||$('#exportFormat').value==='excel';
   $('#downloadGridEmail').disabled=manualGridBusy||selectedGrid?.EXPORT_STATUS!=='SUCCESS';
   $('#generateGridNow').disabled=manualGridBusy||!selectedGrid?.EXPORT_PATH;
   $('#emailGridNow').disabled=manualGridBusy||selectedGrid?.EXPORT_STATUS!=='SUCCESS'||!selectedGrid?.EMAIL_RECIPIENTS;
@@ -1146,7 +1162,7 @@ function renderSchedule() {
   $('#gridEmailRecipients').value=selectedGrid?.EMAIL_RECIPIENTS||'';
   $('#gridEmailSubject').value=selectedGrid?.EMAIL_SUBJECT||'';
   $('#gridEmailBody').value=selectedGrid?.EMAIL_BODY||'';
-  $('#gridEmailStatus').textContent=selectedGrid?.EMAIL_STATUS==='SENT'?'Último correo aceptado por el servidor: '+dateTime(selectedGrid.EMAIL_SENT_AT):selectedGrid?.EMAIL_STATUS==='ERROR'?'Excel generado. Correo no confirmado: '+selectedGrid.EMAIL_ERROR:'El envío usa el SMTP de esta empresa y los destinatarios guardados. El envío automático requiere exportación diaria activa.';
+  $('#gridEmailStatus').textContent=selectedGrid?.EMAIL_STATUS==='SENT'?'Último correo aceptado por el servidor: '+dateTime(selectedGrid.EMAIL_SENT_AT):selectedGrid?.EMAIL_STATUS==='ERROR'?'Exportación generada. Correo no confirmado: '+selectedGrid.EMAIL_ERROR:'El envío usa el SMTP de esta empresa y los destinatarios guardados. El envío automático requiere exportación diaria activa.';
 
   const status = selectedGrid?.EXPORT_STATUS;
 
@@ -1167,9 +1183,9 @@ for(const [button,action] of [['generateGridNow','generate'],['emailGridNow','em
  $(`#${button}`).addEventListener('click',async()=>{
   if(manualGridBusy||!selectedGrid)return;
   const grid=selectedGrid;
-  if(action==='email'&&!confirm('¿Enviar el último Excel generado de «'+grid.NAME+'» a '+grid.EMAIL_RECIPIENTS+'? Si ya se envió, recibirán otra copia.'))return;
+  if(action==='email'&&!confirm('¿Enviar los últimos archivos generados de «'+grid.NAME+'» a '+grid.EMAIL_RECIPIENTS+'? Si ya se envió, recibirán otra copia.'))return;
   manualGridBusy=true;$('#generateGridNow').disabled=true;$('#emailGridNow').disabled=true;$('#saveSchedule').disabled=true;
-  $('#manualGridStatus').textContent=action==='generate'?'Generando Excel en el servidor… Mantené esta página abierta.':'Enviando correo… Esperá la confirmación antes de volver a enviarlo.';
+  $('#manualGridStatus').textContent=action==='generate'?'Generando archivos en el servidor… Mantené esta página abierta.':'Enviando correo… Esperá la confirmación antes de volver a enviarlo.';
   try{
    const result=await api('/api/grids/'+grid.ID_GRID+'/'+action,{method:'POST',body:JSON.stringify({version:grid.VERSION})});
    if(selectedGrid?.ID_GRID===grid.ID_GRID){selectedGrid=result.grid;renderSchedule();$('#manualGridStatus').textContent=result.message;}
@@ -1184,7 +1200,7 @@ for(const [button,action] of [['generateGridNow','generate'],['emailGridNow','em
 $('#downloadGridEmail').addEventListener('click',async()=>{
  if(manualGridBusy||!selectedGrid)return;
  const grid=selectedGrid;manualGridBusy=true;$('#downloadGridEmail').disabled=true;$('#generateGridNow').disabled=true;$('#emailGridNow').disabled=true;
- $('#manualGridStatus').textContent='Preparando correo con el Excel adjunto…';
+ $('#manualGridStatus').textContent='Preparando correo con los adjuntos…';
  try{
   const response=await fetch('/api/grids/'+grid.ID_GRID+'/email-draft',{method:'POST',headers:{'Content-Type':'application/json',...(viewCompanyId?{'X-Company-ID':viewCompanyId}:{})},body:JSON.stringify({version:grid.VERSION})});
   if(!response.ok){const result=await response.json();throw new Error(result.error||'No se pudo descargar el correo');}
@@ -1207,7 +1223,7 @@ $('#saveSchedule').addEventListener('click', async () => {
 
       version: selectedGrid.VERSION, enabled: $('#exportEnabled').checked,
 
-      time: $('#exportTime').value, path: $('#exportPath').value.trim(), emailEnabled:$('#gridEmailEnabled').checked,emailRecipients:$('#gridEmailRecipients').value,emailSubject:$('#gridEmailSubject').value,emailBody:$('#gridEmailBody').value
+      format: $('#exportFormat').value, grouping: $('#pdfGrouping').value, time: $('#exportTime').value, path: $('#exportPath').value.trim(), emailEnabled:$('#gridEmailEnabled').checked,emailRecipients:$('#gridEmailRecipients').value,emailSubject:$('#gridEmailSubject').value,emailBody:$('#gridEmailBody').value
 
     }) });
 
