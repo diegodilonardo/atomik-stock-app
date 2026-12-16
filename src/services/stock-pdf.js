@@ -59,6 +59,7 @@ async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none')
   function newPage(){
     doc.addPage();
     text(name,20,16,555,13,true,'center');
+    doc.save().moveTo(20,34).lineTo(575,34).lineWidth(1).stroke(blue).restore();
     text(company.NOMBRE+'   /   STOCK',20,819,175,8,true);
     text(stamp,195,819,205,8,false,'center');
     text('Página '+(++page),415,819,160,8,true,'right');
