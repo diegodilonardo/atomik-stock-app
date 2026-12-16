@@ -3,7 +3,12 @@ const path = require('node:path');
 const sharp = require('sharp');
 const { loadImageIndex, findImage } = require('./product-images');
 const { compareSizes } = require('./single-stock');
-const { pairDistribution } = require('./excel-service');
+function moduleSizes(row){
+  return Object.entries(row)
+    .filter(([key,value])=>/^T(?:\d{2}|_(?:XS|S|M|L|XL|2XL|3XL))$/.test(key)&&Number(value)>0)
+    .map(([key,value])=>[key.replace(/^T_?/,''),Number(value)])
+    .sort(([a],[b])=>compareSizes(a,b));
+}
 const { DEFAULTS } = require('./excel-columns');
 const money = new Intl.NumberFormat('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const quantity = new Intl.NumberFormat('es-AR',{maximumFractionDigits:4});
@@ -91,7 +96,9 @@ async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none')
       const {r,kind,stock,sizes}=item;
       const single=kind==='Singles', stockVisible=!show('hideStock'+kind);
       const labels=[...sizes.keys()].sort(compareSizes);
-      const height=76+Math.max(0,Math.ceil(labels.length/12)-1)*24;
+      const breakdown=!single&&show('pairs')?moduleSizes(r):[];
+      const blocks=single?Math.ceil(labels.length/12):Math.ceil(breakdown.length/7);
+      const height=76+Math.max(0,blocks-1)*24;
       const lastItem=i===items.length-1;
       const subtotalHeight=line&&lastItem&&visible&&stockVisible&&show('wholesale')?24:0;
       const totalHeight=lastItem&&pageLine===lines.size&&allVisible&&visible&&stockVisible
@@ -111,16 +118,32 @@ async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none')
       const title=[show('model')&&r.DMODC,show('color')&&r.DCOLORC,show('brand')&&r.MARCA].filter(Boolean);
       text(title.join('   ·   '),x,y+6,565-x,11,true);
       text([...new Set([codes,season])].filter(Boolean).join('   /   '),x,y+21,560-x,8,false,'left',blue);
-      text(single?'Sueltos':kind==='Modules'?'Módulos':'Accionado',x,y+36,68,8,true);
+      const range=breakdown.length>1 ? ` (${breakdown[0][0]} al ${breakdown.at(-1)[0]})` : '';
+      const heading=[kind==='Modules'?'Módulo':'Accionado',show('curve')&&r.TALLC&&r.TALLC+range,
+        show('pairs')&&r.PARES&&r.PARES+' pares'].filter(Boolean);
+      text(single?'Sueltos':heading.join('  ·  '),x,y+33,195,8,true);
       if(single){
         labels.forEach((label,j)=>{
           const top=y+35+24*Math.floor(j/12),left=x+(j%12)*20;
           text(label,left,top+10,19,8,true,'center',blue);
           if(stockVisible)text(quantity.format(sizes.get(label)),left,top+20,19,8,false,'center');
         });
-      }else{
-        const description=[show('curve')&&r.TALLC,show('curve')&&r.DTALLC,show('pairs')&&pairDistribution(r)].filter(Boolean);
-        text(description.join(' · '),x,y+51,305-x,8);
+      }else if(breakdown.length){
+        for(let j=0;j<breakdown.length;j+=7){
+          const cells=breakdown.slice(j,j+7),top=y+44+24*(j/7);
+          const width=34+cells.length*23;
+          doc.rect(x,top,width,11).fill('#dfedf8');
+          doc.rect(x,top+11,width,11).fill('#f1f6fa');
+          text('Talle',x+4,top+2,29,7,true,'left',blue);
+          text('Pares',x+4,top+13,29,7,true);
+          cells.forEach(([size,count],i)=>{
+            const left=x+34+i*23;
+            text(size,left,top+2,23,7,true,'center',blue);
+            text(quantity.format(count),left,top+13,23,8,true,'center');
+          });
+        }
+      }else if(show('curve')){
+        text(r.DTALLC||'',x,y+51,305-x,8);
       }
       const values=[];
       if(stockVisible)values.push([single?'Pares':'Módulos',quantity.format(stock)]);
@@ -152,4 +175,4 @@ async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none')
   doc.end();
   return done;
 }
-module.exports={reportLines,buildStockPdf};
+module.exports={reportLines,buildStockPdf,moduleSizes};

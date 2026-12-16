@@ -56,3 +56,8 @@ test('agrupación opcional por grilla y envío conjunto sin SMTP real',async t=>
   }));
   assert.deepEqual(sent.attachments.map(a=>a.filename),['wake.xlsx','wake.pdf']);
 });
+test('detalle del módulo ordena talles y conserva los pares de cada uno',()=>{
+  const {moduleSizes}=require('../src/services/stock-pdf');
+  assert.deepEqual(moduleSizes({T40:2,T35:1,T36:1,T37:3,T38:3,T39:2,T41:0,TALLC:'FG'}),
+    [['35',1],['36',1],['37',3],['38',3],['39',2],['40',2]]);
+});
