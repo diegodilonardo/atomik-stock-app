@@ -29,6 +29,48 @@ const pickers = {
 pickers.level.setOptions(['950', '900']);
 
 let selectedGrid = null;
+const excludedCodes=new Set();
+function canExclude(){
+  return canGrid('create') || (selectedGrid && selectedGrid.canManage!==false && canGrid('edit'));
+}
+function exclusionRequest(){
+  return excludedCodes.size ? {method:'POST',body:JSON.stringify({excludedCodes:[...excludedCodes]})} : {};
+}
+function excludeButton(codes,label='Excluir'){
+  if(!canExclude())return '';
+  return '<button type="button" class="secondary exclude-product" data-exclude="'+escapeHtml(JSON.stringify([...new Set(codes)]))+'">'+label+'</button>';
+}
+function refreshExclusions(){
+  selectedProducts.clear();
+  loadStock().catch(e=>toast(e.message,true));
+}
+$('#stockRows').addEventListener('click',event=>{
+  const button=event.target.closest('[data-exclude]');
+  if(!button||!canExclude())return;
+  for(const code of JSON.parse(button.dataset.exclude))excludedCodes.add(code);
+  refreshExclusions();
+});
+$('#excludedList').addEventListener('click',event=>{
+  const button=event.target.closest('[data-restore]');
+  if(!button||!canExclude())return;
+  excludedCodes.delete(button.dataset.restore);
+  refreshExclusions();
+});
+$('#excludeSelected').addEventListener('click',()=>{
+  if(!canExclude())return;
+  for(const code of selectedProducts)excludedCodes.add(code);
+  refreshExclusions();
+});
+$('#restoreExcluded').addEventListener('click',()=>{
+  if(!canExclude())return;
+  excludedCodes.clear();
+  refreshExclusions();
+});
+function renderExclusions(){
+  $('#excludedPanel').classList.toggle('hidden',!excludedCodes.size||!canExclude());
+  $('#excludedCount').textContent=excludedCodes.size;
+  $('#excludedList').innerHTML=[...excludedCodes].map(code=>'<button type="button" class="secondary" data-restore="'+escapeHtml(code)+'">+ '+escapeHtml(code)+'</button>').join('');
+}
 
 let selectedExcelColumns;
 
@@ -131,7 +173,7 @@ async function showApp() {
 
   for (const picker of Object.values(pickers)) picker.setValues([]);
 
-  selectedGrid = null; $('#positiveStock').checked = false; $('#gridName').value = '';
+  selectedGrid = null; excludedCodes.clear(); $('#positiveStock').checked = false; $('#gridName').value = '';
 
   renderSchedule();
 
@@ -197,7 +239,7 @@ async function loadSummary() {
   const version = ++summaryRequestVersion;
   const params = new URLSearchParams();
   for (const key of ['year','season','rubro','license','brand']) for (const value of pickers[key].values) params.append(key, value);
-  const data = await api('/api/stock/summary?' + params);
+  const data = await api('/api/stock/summary?' + params,exclusionRequest());
   if (version !== summaryRequestVersion) return;
   const summary = data.stock || {};
 
@@ -236,7 +278,7 @@ function rowHtml(row) {
 
     <td>${escapeHtml(row.NIVEL === 950 ? row.DTALLC : row.TALLC)}</td><td>${escapeHtml(row.SEXO)}</td><td>${escapeHtml(row.EDAD)}</td><td>${escapeHtml(row.DISCIPLINA)}</td>
 
-    <td>${escapeHtml(row.COD_ALFA)}</td><td class="number">${integer(row.STOCK)}</td><td class="number">${row.PRICE_BASE == null ? '—' : money(row.PRICE_BASE)}</td><td class="number">${row.PRICE_WHOLESALE == null ? '—' : money(row.PRICE_WHOLESALE)}</td><td class="number">${money(row.PRICE_PUBLIC)}</td></tr>`;
+    <td>${escapeHtml(row.COD_ALFA)}${excludeButton([row.COD_ALFA])}</td><td class="number">${integer(row.STOCK)}</td><td class="number">${row.PRICE_BASE == null ? '—' : money(row.PRICE_BASE)}</td><td class="number">${row.PRICE_WHOLESALE == null ? '—' : money(row.PRICE_WHOLESALE)}</td><td class="number">${money(row.PRICE_PUBLIC)}</td></tr>`;
 
 }
 
@@ -246,11 +288,11 @@ function singleRowHtml(row) {
 
   const sizes = `<table class="size-stock" aria-label="Talles y stock"><thead><tr>${row.SIZES.map(size => `<th scope="col">${escapeHtml(size.label)}</th>`).join('')}</tr></thead><tbody><tr>${row.SIZES.map(size => `<td>${integer(size.stock)}</td>`).join('')}</tr></tbody></table>`;
 
-  const details = `<details><summary>Ver por talle</summary>${row.SIZES.map(size => size.items.map(item => `<div class="size-detail"><strong>${escapeHtml(size.label)}</strong> · ${escapeHtml(item.code)} · Depósito ${escapeHtml(item.depot)} · Stock ${integer(item.stock)}<br>Base: ${item.base == null ? '—' : money(item.base)} · Mayorista: ${item.wholesale == null ? '—' : money(item.wholesale)} · Público: ${item.public == null ? '—' : money(item.public)}</div>`).join('')).join('')}</details>`;
+  const details = `<details><summary>Ver por talle</summary>${row.SIZES.map(size => size.items.map(item => `<div class="size-detail"><strong>${escapeHtml(size.label)}</strong> · ${escapeHtml(item.code)} ${excludeButton([item.code],'Excluir código')} · Depósito ${escapeHtml(item.depot)} · Stock ${integer(item.stock)}<br>Base: ${item.base == null ? '—' : money(item.base)} · Mayorista: ${item.wholesale == null ? '—' : money(item.wholesale)} · Público: ${item.public == null ? '—' : money(item.public)}</div>`).join('')).join('')}</details>`;
 
   const price = value => value == null ? 'Ver por talle' : money(value);
 
-  return `<tr${row.POSSIBLE_ACTIONED ? ' class="possible-actioned"' : ''}>${state.user.role === 'ADMIN' ? '<td></td>' : ''}${productPhoto(row)}<td><span class="tag">SUELTOS</span>${row.POSSIBLE_ACTIONED ? '<span class="actioned-warning">Posible accionado</span>' : ''}</td><td>${escapeHtml(row.COD_ANIO || '—')}</td><td>${escapeHtml(row.DMODC)}</td><td>${escapeHtml(row.DCOLORC)}</td><td>${sizes}</td><td>${escapeHtml(row.SEXO)}</td><td>${escapeHtml(row.EDAD)}</td><td>${escapeHtml(row.DISCIPLINA)}</td><td>${details}</td><td class="number">${integer(row.STOCK)}</td><td class="number">${price(row.PRICE_BASE)}</td><td class="number">${price(row.PRICE_WHOLESALE)}</td><td class="number">${price(row.PRICE_PUBLIC)}</td></tr>`;
+  return `<tr${row.POSSIBLE_ACTIONED ? ' class="possible-actioned"' : ''}>${state.user.role === 'ADMIN' ? '<td></td>' : ''}${productPhoto(row)}<td><span class="tag">SUELTOS</span>${row.POSSIBLE_ACTIONED ? '<span class="actioned-warning">Posible accionado</span>' : ''}</td><td>${escapeHtml(row.COD_ANIO || '—')}</td><td>${escapeHtml(row.DMODC)}</td><td>${escapeHtml(row.DCOLORC)}</td><td>${sizes}</td><td>${escapeHtml(row.SEXO)}</td><td>${escapeHtml(row.EDAD)}</td><td>${escapeHtml(row.DISCIPLINA)}</td><td>${details}${excludeButton(row.SIZES.flatMap(size=>size.items.map(i=>i.code)),'Excluir fila')}</td><td class="number">${integer(row.STOCK)}</td><td class="number">${price(row.PRICE_BASE)}</td><td class="number">${price(row.PRICE_WHOLESALE)}</td><td class="number">${price(row.PRICE_PUBLIC)}</td></tr>`;
 
 }
 
@@ -525,7 +567,7 @@ async function loadFilters() {
 
 function currentRules() {
 
-  return { excelColumns: selectedExcelColumns, brand: pickers.brand.values, priceList: $('#priceListFilter').value, license: pickers.license.values, rubro: pickers.rubro.values, year: pickers.year.values, season: pickers.season.values,
+  return { excludedCodes:[...excludedCodes], excelColumns: selectedExcelColumns, brand: pickers.brand.values, priceList: $('#priceListFilter').value, license: pickers.license.values, rubro: pickers.rubro.values, year: pickers.year.values, season: pickers.season.values,
 
     actioned: $('#actionedFilter').value, level: pickers.level.values, type: state.type, search: $('#searchInput').value.trim(), positiveStock: $('#positiveStock').checked };
 
@@ -563,6 +605,7 @@ function updateSelection() {
 
   $('#selectionCount').textContent = `${selectedProducts.size} producto(s) seleccionado(s)`;
 
+  $('#excludeSelected').disabled=!canExclude()||!selectedProducts.size;
   $('#clearSelection').disabled = selectedProducts.size === 0;
 
 }
@@ -580,6 +623,8 @@ async function loadStock() {
   }
 
   $('#downloadView').href = '/api/export/download?' + params;
+  renderExclusions();
+  for(const id of ['downloadView','downloadSimple'])$('#'+id).dataset.exclusions=exclusionRequest().body||'';
   $('#downloadSimple').href = '/api/export/simple?' + params;
 
   params.set('page', state.page); params.set('pageSize', state.pageSize);
@@ -588,11 +633,15 @@ async function loadStock() {
 
   renderGridState();
 
-  const [result] = await Promise.all([api(`/api/stock?${params}`), loadSummary()]);
+  const [result] = await Promise.all([api(`/api/stock?${params}`,exclusionRequest()), loadSummary()]);
 
   if (requestVersion !== stockRequestVersion) return;
 
   state.total = result.total;
+  if(state.page>1 && !result.data.length){
+    state.page=Math.max(1,Math.ceil(state.total/state.pageSize));
+    return loadStock();
+  }
 
   $('#stockRows').innerHTML = result.data.map(rowHtml).join('') || `<tr><td colspan="${state.user.role === 'ADMIN' ? 15 : 14}">No se encontraron productos.</td></tr>`;
 
@@ -914,7 +963,7 @@ $('#companyForm').addEventListener('submit', async event => {
 
 function normalizedRulesKey(rules) {
 
-  return JSON.stringify({ excelColumns: [...(rules.excelColumns || defaultExcelColumns)].sort(), brand: [...(rules.brand || [])].sort(), priceList: rules.priceList || '', license: [...(rules.license || [])].sort(), rubro: [...rules.rubro].sort(), year: [...rules.year].sort(),
+  return JSON.stringify({ excludedCodes:[...(rules.excludedCodes||[])].sort(), excelColumns: [...(rules.excelColumns || defaultExcelColumns)].sort(), brand: [...(rules.brand || [])].sort(), priceList: rules.priceList || '', license: [...(rules.license || [])].sort(), rubro: [...rules.rubro].sort(), year: [...rules.year].sort(),
 
     season: [...rules.season].sort(), level: [...rules.level].sort(), type: rules.type, search: rules.search, positiveStock: rules.positiveStock, actioned: rules.actioned || '' });
 
@@ -938,6 +987,7 @@ function renderGridState() {
   const rules = selectedGrid?.rules;
   const parts = [];
   if (rules) {
+    if(rules.excludedCodes?.length)parts.push("Códigos excluidos: "+rules.excludedCodes.length);
     for (const [key, label] of [['brand','Marca'],['license','Licencia'],['rubro','Rubro'],['year','Año'],['season','Temporada'],['level','Tipo producto']]) {
       if (rules[key]?.length) parts.push(label + ': ' + rules[key].map(value => key === 'level' ? ({'950':'Módulo','900':'Suelto'}[value] || value) : value).join(', '));
     }
@@ -1008,6 +1058,8 @@ async function loadGrids() {
 
 
 function applyGridRules(rules) {
+  excludedCodes.clear();
+  for(const code of rules.excludedCodes||[])excludedCodes.add(code);
 
   selectedExcelColumns = rules.excelColumns;
 
@@ -1127,7 +1179,7 @@ $('#archiveGrid').addEventListener('click', async () => {
 
     await api(`/api/grids/${selectedGrid.ID_GRID}`, { method: 'DELETE', body: JSON.stringify({ version: selectedGrid.VERSION }) });
 
-    selectedGrid = null; renderSchedule(); $('#gridName').value = ''; await loadGrids(); toast('Grilla anulada.');
+    selectedGrid = null; excludedCodes.clear(); refreshExclusions(); renderSchedule(); $('#gridName').value = ''; await loadGrids(); toast('Grilla anulada.');
 
   } catch (error) { toast(error.message, true); }
 

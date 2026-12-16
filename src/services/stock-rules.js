@@ -5,9 +5,15 @@ function invalid(message) { return Object.assign(new Error(message), { status: 4
 
 function normalizeRules(input = {}, strict = false) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw invalid('Reglas invalidas');
-  const allowed = ['excelColumns', 'brand', 'priceList', 'license', 'rubro', 'year', 'season', 'level', 'type', 'search', 'positiveStock', 'actioned'];
+  const allowed = ['excludedCodes', 'excelColumns', 'brand', 'priceList', 'license', 'rubro', 'year', 'season', 'level', 'type', 'search', 'positiveStock', 'actioned'];
   if (strict && Object.keys(input).some(key => !allowed.includes(key))) throw invalid('La grilla contiene una regla no admitida');
   const result = {};
+  if(input.excludedCodes!==undefined){
+    const codes=input.excludedCodes;
+    if(!Array.isArray(codes)||codes.some(code=>typeof code!=='string'||!code.trim()||code.length>30))
+      throw invalid('Códigos de exclusión inválidos');
+    result.excludedCodes=[...new Set(codes.map(code=>code.trim()))];
+  }
   if (input.excelColumns !== undefined) {
     let columns = input.excelColumns;
     if (!strict && typeof columns === 'string') { try { columns = JSON.parse(columns); } catch { throw invalid('Columnas de Excel invalidas'); } }
@@ -57,6 +63,7 @@ const FROM_WHERE = `FROM dbo.STOCK_CURRENT S
   WHERE S.ID_EMPRESA=@company AND ${brandCondition('S.')}
     AND (@priceList=N'' OR P.COD_ALFA IS NOT NULL)
     AND (@rubros=N'[]' OR S.RUBRO IN (SELECT value FROM OPENJSON(@rubros)))
+    AND S.COD_ALFA NOT IN (SELECT value FROM OPENJSON(@excludedCodes))
     AND (@brands=N'[]' OR COALESCE(NULLIF(S.MARCA,''),N'Sin marca') IN (SELECT value FROM OPENJSON(@brands)))
     AND (@licenses=N'[]' OR COALESCE(NULLIF(S.LICENCIA,''),N'Sin licencia') IN (SELECT value FROM OPENJSON(@licenses)))
     AND (@years=N'[]' OR S.COD_ANIO IN (SELECT value FROM OPENJSON(@years)))
@@ -90,6 +97,7 @@ function bindRules(request, companyId, rules) {
   return request.input('company', sql.Int, companyId)
     .input('priceList', sql.NVarChar(30), r.priceList ? JSON.parse(r.priceList)[0] : '')
     .input('priceVersion', sql.NVarChar(30), r.priceList ? JSON.parse(r.priceList)[1] : '')
+    .input('excludedCodes',sql.NVarChar(sql.MAX),JSON.stringify(r.excludedCodes||[]))
     .input('brands', sql.NVarChar(sql.MAX), JSON.stringify(r.brand))
     .input('licenses', sql.NVarChar(sql.MAX), JSON.stringify(r.license))
     .input('rubros', sql.NVarChar(sql.MAX), JSON.stringify(r.rubro))

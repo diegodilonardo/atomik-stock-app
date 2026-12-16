@@ -93,3 +93,8 @@ tr.possible-actioned td{background:#fff3cd}tr.possible-actioned:hover td{backgro
 .company-source-settings{border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 18px;background:#f7fafd;min-width:0}.company-source-settings legend{font-weight:700;color:#1769aa;padding:0 6px}.company-source-settings p{font-size:13px;line-height:1.5}.company-source-settings label{margin-bottom:12px}
 
 .excel-options-title{margin:18px 0 6px;font-size:15px}.excel-stock-options{margin:16px 0;padding:16px;border:1px solid #cbdfee;border-radius:10px;background:#f3f8fc}.excel-stock-options h4{margin:0 0 6px;color:#1769aa;font-size:15px}.excel-stock-options p{margin:6px 0;font-size:13px}.excel-stock-options .excel-columns label{padding:10px 12px;border:1px solid #cbdfee;border-radius:8px;background:white;cursor:pointer}.excel-stock-options .excel-columns label:has(input:checked){background:#e4f2ff;border-color:#1769aa}.excel-stock-example,.excel-options-save{color:var(--muted);font-size:13px}
+
+#stockRows .exclude-product {display:block;margin:4px auto 0;padding:3px 9px;min-height:0;font-size:12px}
+#excludedPanel {padding:12px 16px;margin:8px 16px;background:#f4f8fc}
+#excludedList {display:flex;gap:6px;flex-wrap:wrap;max-height:180px;overflow:auto;margin-top:8px}
+#excludedList button {padding:5px 9px;font-size:12px}

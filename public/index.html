@@ -84,7 +84,7 @@
           <label>Clasificación<select id="actionedFilter"><option value="">Todos</option><option value="pending">Pendientes de clasificar</option><option value="modules">Pasados a módulos</option><option value="confirmed">Pasados a accionado</option><option value="classified">Todos los clasificados</option><option value="possible">Posibles accionados</option><option value="unconfirmed">Sin confirmar como accionado</option></select></label>
           <label class="stock-positive"><input id="positiveStock" type="checkbox">Solo stock mayor que 0</label>
           <button id="clearFilters" class="secondary" type="button">Limpiar filtros</button>
-          <small>Los totales superiores responden a Año, Temporada, Rubro, Licencia y Marca. Sin selección, muestran toda la empresa. Los demás filtros se aplican solo a la tabla.</small>
+          <small>Los totales superiores descuentan los códigos excluidos y responden a Año, Temporada, Rubro, Licencia y Marca. Sin selección, muestran toda la empresa. Los demás filtros se aplican solo a la tabla.</small>
           <small>Filas en ámbar: posible accionado porque el precio mayorista es menor que el precio base. Ambos precios se muestran por par; la clasificación se confirma manualmente.</small>
           <small>Para revisar módulos, elegí «Pendientes de clasificar»: al asignarlos desaparecen de esa vista. Consultalos luego en «Pasados a módulos» o «Pasados a accionado». Esta clasificación aplica a módulos (nivel 950); los sueltos mantienen su tipo de producto.</small>
         </div>
@@ -93,10 +93,17 @@
           <div class="bulk admin-only">
             <span id="selectionCount" aria-live="polite">0 producto(s) seleccionado(s)</span>
             <button id="clearSelection" class="secondary" disabled>Limpiar selección</button>
+            <button id="excludeSelected" class="secondary" disabled>Excluir de la grilla</button>
             <button id="toModulesButton" class="secondary">Pasar a módulos</button>
             <button id="toActionedButton" class="secondary">Pasar a accionado</button>
           </div>
         </div>
+        <details id="excludedPanel" class="grid-section hidden">
+          <summary>Productos excluidos de esta grilla (<span id="excludedCount">0</span>)</summary>
+          <p>Se excluye cada código alfa en todos los depósitos. Tocá un código para reincorporarlo. Guardá la grilla para conservar la vista en las descargas y los envíos.</p>
+          <button type="button" class="secondary" id="restoreExcluded">Reincorporar todos</button>
+          <div id="excludedList"></div>
+        </details>
         <div id="stockTableScroll" class="table-wrap">
           <table>
             <thead><tr><th class="admin-only"><input id="selectAll" type="checkbox" aria-label="Seleccionar página"></th><th>Imagen</th><th>Tipo</th><th>Año</th><th>Modelo</th><th>Color</th><th id="sizeColumnTitle">Curva / talle</th><th>Sexo</th><th>Edad</th><th>Disciplina</th><th>Código alfa</th><th>Stock</th><th title="Precio base por par: P_BAS dividido por PARES">Precio base</th><th>Precio mayorista</th><th>Precio público</th></tr></thead>

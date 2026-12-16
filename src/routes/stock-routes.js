@@ -38,13 +38,15 @@ router.get('/image', async (req, res, next) => {
 
 const { normalizeRules, queryStock } = require('../services/stock-rules');
 const { getGrid } = require('../services/grid-service');
-router.get('/', async (req, res, next) => {
+router.get('/', readStock);
+router.post('/', readStock);
+async function readStock(req, res, next) {
   try {
     const page = Number(req.query.page || 1), pageSize = Number(req.query.pageSize || 50);
     if (!Number.isSafeInteger(page) || page < 1 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 200 || (page - 1) * pageSize > 2147483647) {
       return res.status(400).json({ error: 'Pagina invalida' });
     }
-    const rules = req.query.gridId ? (await getGrid(req.user.companyId, req.query.gridId, req.company)).rules : normalizeRules(req.query);
+    const rules = req.query.gridId ? (await getGrid(req.user.companyId, req.query.gridId, req.company)).rules : normalizeRules(req.method==='POST'?{...req.query,excludedCodes:req.body?.excludedCodes}:req.query);
     const grouped = req.query.groupSizes === '1' && (!rules.type || rules.type === 'SUELTOS')
       && (!rules.level.length || rules.level.includes('900'));
     let result;
@@ -56,7 +58,7 @@ router.get('/', async (req, res, next) => {
     } else result = await queryStock(req.company, rules, { page, pageSize });
     res.json({ ...result, page, pageSize });
   } catch (error) { next(error); }
-});
+}
 
 router.get('/filters', async (req, res, next) => {
   try {
@@ -72,12 +74,15 @@ router.get('/filters', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-router.get('/summary', async (req, res, next) => {
+router.get('/summary', readStockSummary);
+router.post('/summary', readStockSummary);
+async function readStockSummary(req, res, next) {
   try {
     const pool = await getPool();
-    const rules = normalizeRules(req.query);
+    const rules = normalizeRules(req.method==='POST'?{...req.query,excludedCodes:req.body?.excludedCodes}:req.query);
     const request = bindAccess(pool.request(),req.company).input('company', sql.Int, req.user.companyId);
-    const predicates = [];
+    request.input('excludedCodes', sql.NVarChar(sql.MAX), JSON.stringify(rules.excludedCodes||[]));
+    const predicates = ['COD_ALFA NOT IN (SELECT value FROM OPENJSON(@excludedCodes))'];
     for (const [key, expression] of [['year','COD_ANIO'],['season','COD_TEM'],['rubro','RUBRO'],['license',"COALESCE(NULLIF(LICENCIA,''),N'Sin licencia')"],['brand',"COALESCE(NULLIF(MARCA,''),N'Sin marca')"]]) {
       request.input(key, sql.NVarChar(sql.MAX), JSON.stringify(rules[key]));
       predicates.push(`(@${key}=N'[]' OR ${expression} IN (SELECT value FROM OPENJSON(@${key})))`);
@@ -92,7 +97,7 @@ router.get('/summary', async (req, res, next) => {
       FROM dbo.STOCK_IMPORTS WHERE ID_EMPRESA=@company ORDER BY ID_IMPORT DESC;`);
     res.json({ stock: result.recordsets[0][0], lastImport: req.company.allowedBrands ? null : result.recordsets[1][0] || null });
   } catch (error) { next(error); }
-});
+}
 
 router.patch('/classification', requireRole('ADMIN'), async (req, res, next) => {
   const codAlfas = Array.isArray(req.body.codAlfas) ? [...new Set(req.body.codAlfas.map(String))] : [];

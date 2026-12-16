@@ -59,18 +59,35 @@ router.post('/:id/email-draft',permit('draft'),async(req,res,next)=>{
   res.set('Content-Type','message/rfc822').set('Content-Disposition','attachment; filename="Grilla-'+Number(req.params.id)+'.eml"').send(message);
  }catch(error){next(error);}
 });
+async function scopeSharedExclusions(grids,req){
+  if(!req.company.allowedBrands)return;
+  const shared=grids.filter(g=>g.canManage===false && g.rules.excludedCodes?.length);
+  if(!shared.length)return;
+  const {bindAccess,brandCondition}=require('../services/brand-access');
+  const pool=await getPool();
+  const result=await bindAccess(pool.request(),req.company)
+    .input('company',sql.Int,req.user.companyId)
+    .input('codes',sql.NVarChar(sql.MAX),JSON.stringify([...new Set(shared.flatMap(g=>g.rules.excludedCodes))]))
+    .query(`SELECT DISTINCT COD_ALFA FROM dbo.STOCK_CURRENT WHERE ID_EMPRESA=@company AND ${brandCondition()}
+      AND COD_ALFA IN (SELECT value FROM OPENJSON(@codes))`);
+  const visible=new Set(result.recordset.map(row=>row.COD_ALFA));
+  for(const g of shared)g.rules.excludedCodes=g.rules.excludedCodes.filter(code=>visible.has(code));
+}
 router.get('/', async (req, res, next) => {
   try {
     const pool = await getPool();
     const result = await pool.request().input('company', sql.Int, req.user.companyId)
       .query('SELECT * FROM dbo.STOCK_GRIDS WHERE ID_EMPRESA=@company AND ACTIVE=1 ORDER BY NAME');
-    res.json({ data: result.recordset.map(serializeGrid).map(grid=>present(grid,req)).filter(Boolean) });
+    const data=result.recordset.map(serializeGrid).map(grid=>present(grid,req)).filter(Boolean);
+    await scopeSharedExclusions(data,req);
+    res.json({data});
   } catch (error) { next(error); }
 });
 
 router.get('/:id', async (req, res, next) => {
   try { const view=present(await getGrid(req.user.companyId, req.params.id),req);
     if(!view)return res.sendStatus(404);
+    await scopeSharedExclusions([view],req);
     res.json(view); } catch (error) { next(error); }
 });
 

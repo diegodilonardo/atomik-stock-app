@@ -26,3 +26,12 @@ test('marca admite seleccion multiple y se guarda como regla de grilla', () => {
   assert.deepEqual(normalizeRules({ brand: 'Sin marca' }).brand, ['Sin marca']);
   assert.throws(() => normalizeRules({ brand: ['x'.repeat(151)] }), /brand invalido/);
 });
+test('las exclusiones se guardan por código alfa sin modificar otras grillas',()=>{
+  const {serializeGrid}=require('../src/services/grid-service');
+  const rules=normalizeRules({excludedCodes:[' 001 ','001','WAKE-38']},true);
+  assert.deepEqual(serializeGrid({RULES_JSON:JSON.stringify(rules)}).rules.excludedCodes,['001','WAKE-38']);
+  assert.equal(serializeGrid({RULES_JSON:'{}'}).rules.excludedCodes,undefined);
+  for(const excludedCodes of ['ABC',[null],[''],['A'.repeat(31)]]){
+    assert.throws(()=>normalizeRules({excludedCodes},true),{status:400});
+  }
+});

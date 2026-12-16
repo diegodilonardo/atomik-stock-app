@@ -25,7 +25,8 @@
     const timer = setInterval(preparing, 1000);
     window.addEventListener('beforeunload', protectDownload);
     try {
-      const response = await fetch(href, { signal: AbortSignal.timeout(15 * 60 * 1000) });
+      const exclusions=event.currentTarget.dataset?.exclusions;
+      const response = await fetch(href, { ...(exclusions?{method:'POST',headers:{'Content-Type':'application/json'},body:exclusions}:{}), signal: AbortSignal.timeout(15 * 60 * 1000) });
       clearInterval(timer);
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));

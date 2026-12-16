@@ -9,21 +9,25 @@ const { getGrid } = require('../services/grid-service');
 
 const router = express.Router();
 
-router.get('/simple', async (req, res, next) => {
+router.get('/simple', readSimpleExport);
+router.post('/simple', readSimpleExport);
+async function readSimpleExport(req, res, next) {
   try {
-    const { data } = await queryStock(req.company, normalizeRules(req.query));
+    const { data } = await queryStock(req.company, normalizeRules(req.method==='POST'?{...req.query,excludedCodes:req.body?.excludedCodes}:req.query));
     const book = await require('../services/simple-stock-excel').buildSimpleStock(req.company, data);
     const buffer = await book.xlsx.writeBuffer();
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(`Stock-simple-${req.company.CODIGO}.xlsx`)}`);
     res.send(Buffer.from(buffer));
   } catch (error) { next(error); }
-});
+}
 
-router.get('/download', async (req, res, next) => {
+router.get('/download', readGridExport);
+router.post('/download', readGridExport);
+async function readGridExport(req, res, next) {
   try {
     const grid = req.query.gridId ? await getGrid(req.user.companyId, req.query.gridId, req.company) : null;
-    const rules = grid ? grid.rules : normalizeRules(req.query);
+    const rules = grid ? grid.rules : normalizeRules(req.method==='POST'?{...req.query,excludedCodes:req.body?.excludedCodes}:req.query);
     const { data } = await queryStock(req.company, rules);
     if(req.query.format==='pdf'){
       if(!grid)return res.status(400).json({error:'Elegí una grilla guardada.'});
@@ -41,7 +45,7 @@ router.get('/download', async (req, res, next) => {
     res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`);
     res.send(Buffer.from(buffer));
   } catch (error) { next(error); }
-});
+}
 
 router.post('/shared', requireRole('ADMIN'), async (req, res, next) => {
   try {
