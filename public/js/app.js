@@ -594,7 +594,7 @@ let stockRequestVersion = 0;
 
 function updateSelection() {
 
-  const boxes = $('.row-check');
+  const boxes = $$('.row-check');
   if(!selectedProducts.size)selectionTypes.clear();
   for(const box of boxes)if(selectedProducts.has(box.value))selectionTypes.set(box.value,box.dataset.kind);
 
