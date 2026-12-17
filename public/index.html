@@ -161,7 +161,7 @@
             <label><span><input id="exportEnabled" type="checkbox" style="width:auto"> Activar exportación diaria</span></label>
             <label>Horario de Argentina<input id="exportTime" type="time" value="08:00"></label>
             <label>Carpeta de destino<input id="exportPath" maxlength="400" placeholder="Ej.: C:\Grillas o \\servidor\carpeta"></label>
-            <label>Generar y adjuntar<select id="exportFormat"><option value="excel">Excel</option><option value="pdf">PDF</option><option value="both">Excel y PDF</option></select></label>
+            <label>Guardar en la carpeta<select id="exportFormat"><option value="excel">Excel</option><option value="pdf">PDF</option><option value="both">Excel y PDF</option></select></label>
             <label>Agrupar PDF por<select id="pdfGrouping"><option value="none">Sin agrupar</option><option value="line">Línea</option><option value="group">Grupo</option><option value="subgroup">Subgrupo</option><option value="license">Licencia</option></select></label>
             <button id="saveSchedule" type="button" class="secondary">Guardar programación</button>
           </div>
@@ -169,6 +169,10 @@
           <p id="scheduleHelp">Indicá la carpeta de destino. El PDF y el Excel se guardan con fecha y hora de Argentina. Cada generación conserva los archivos anteriores.</p>
           <section class="excel-stock-options"><h4>Enviar por correo después de generar</h4>
           <label><input id="gridEmailEnabled" type="checkbox"> Enviar automáticamente los archivos elegidos</label>
+          <div class="grid-controls">
+            <label>Adjuntar al correo<select id="gridEmailFormat"><option value="pdf">Solo PDF</option><option value="excel">Solo Excel</option><option value="both">Excel y PDF</option></select></label>
+          </div>
+          <p>Para elegir entre los tres tipos de envío, guardá Excel y PDF en la carpeta. La selección de adjuntos también se aplica al envío manual y al borrador .eml.</p>
           <label>Destinatarios<textarea id="gridEmailRecipients" rows="3" maxlength="4000" placeholder="ventas@empresa.com; vendedor@empresa.com"></textarea></label>
           <p>Separá las direcciones con punto y coma o una por línea. Los destinatarios se envían en copia oculta. Confirmá con Guardar programación.</p>
           <label>Asunto<input id="gridEmailSubject" maxlength="250" placeholder="Vacío: nombre de la empresa y la grilla"></label>

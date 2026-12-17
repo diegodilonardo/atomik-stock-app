@@ -59,6 +59,15 @@ test('agrupación opcional por grilla y envío conjunto sin SMTP real',async t=>
   }));
   assert.deepEqual(sent.attachments.map(a=>a.filename),['wake - 2026-12-17 22-17-04.xlsx','wake - 2026-12-17 22-17-04.pdf']);
   assert.equal(sent.attachments[0].path,path.join(dir,'wake - 2026-12-17 22-17-04.xlsx'));
+  for(const [choice,extension] of [['pdf','pdf'],['excel','xlsx']]){
+    const selected={...grid,EMAIL_FORMAT:choice};
+    const mail=require('../src/services/grid-email').content(company,selected);
+    assert.deepEqual(mail.attachments.map(a=>a.filename),['wake - 2026-12-17 22-17-04.'+extension]);
+    const singleDraft=await buildGridDraft(company,selected);
+    assert.equal(singleDraft.toString().match(/Content-Disposition: attachment/g).length,1);
+    assert.ok(singleDraft.toString().includes(mail.attachments[0].filename));
+  }
+  assert.throws(()=>require('../src/services/grid-files').emailFormat('pdf','both'),{status:400});
   await generate({...company,SOURCE_FILE:'test'},grid,rows,new Date('2026-12-18T02:00:00Z'));
   assert.deepEqual((await fs.readdir(dir)).sort(),['wake - 2026-12-17 22-00-00.pdf','wake - 2026-12-17 22-17-04.pdf','wake - 2026-12-17 22-17-04.xlsx','wake - 2026-12-17 23-00-00.pdf','wake - 2026-12-17 23-00-00.xlsx']);
 });

@@ -1199,11 +1199,20 @@ function updatePdfLink(){
   $('#downloadGridPdf').href=$('#downloadGrid').href+'&format=pdf&grouping='+$('#manualGroup').value;
 }
 $('#manualGroup').addEventListener('change',updatePdfLink);
+function syncEmailFormat(choice){
+  const format=$('#exportFormat').value;
+  const field=$('#gridEmailFormat');
+  for(const option of field.options)option.disabled=format!=='both'&&format!==option.value;
+  field.value=format==='both'?(choice||format):format;
+  field.disabled=!canGrid('schedule')||format!=='both';
+}
 $('#exportFormat').addEventListener('change',()=>{
+  syncEmailFormat($('#gridEmailFormat').value);
   $('#pdfGrouping').disabled=!canGrid('schedule')||$('#exportFormat').value==='excel';
 });
 function renderSchedule() {
   $('#exportFormat').value=selectedGrid?.EXPORT_FORMAT||'excel';
+  syncEmailFormat(selectedGrid?.EMAIL_FORMAT);
   $('#pdfGrouping').value=selectedGrid?.PDF_GROUPING||'none';
   $('#pdfGrouping').disabled=!canGrid('schedule')||$('#exportFormat').value==='excel';
   $('#scheduleSummary').textContent = !selectedGrid ? 'Sin grilla seleccionada'
@@ -1342,6 +1351,7 @@ $('#saveSchedule').addEventListener('click', async () => {
     const updated = await api(`/api/grids/${gridId}/schedule`, { method: 'PUT', body: JSON.stringify({
 
       version: selectedGrid.VERSION, enabled: $('#exportEnabled').checked,
+      emailFormat: $('#gridEmailFormat').value,
 
       format: $('#exportFormat').value, grouping: $('#pdfGrouping').value, time: $('#exportTime').value, path: $('#exportPath').value.trim(), emailEnabled:$('#gridEmailEnabled').checked,emailRecipients:$('#gridEmailRecipients').value,emailSubject:$('#gridEmailSubject').value,emailBody:$('#gridEmailBody').value
 

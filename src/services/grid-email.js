@@ -20,7 +20,9 @@ function validateContent(body){
  return {subject:subject.trim(),text};
 }
 function attachments(grid){
- return require('./grid-files').files(grid).map(file=>({
+ const {files,emailFormat}=require('./grid-files');
+ const format=emailFormat(grid.EXPORT_FORMAT,grid.EMAIL_FORMAT);
+ return files({...grid,EXPORT_FORMAT:format}).map(file=>({
   filename:grid.EXPORT_FILE_AT?path.win32.basename(file):require('./grid-files').attachmentName(file,grid.EXPORT_FINISHED_AT),path:file,
   contentType:file.endsWith('.pdf')?'application/pdf':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
  }));

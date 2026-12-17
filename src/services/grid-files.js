@@ -21,6 +21,12 @@ function attachmentName(file,finishedAt){
  }).format(new Date(finishedAt)).replaceAll(':','-');
  return name+' - '+stamp+ext;
 }
+function emailFormat(format='excel',choice){
+  const selected=choice??format;
+  if(!['excel','pdf','both'].includes(selected)||(format!=='both'&&selected!==format))
+    throw invalid('Solo se pueden adjuntar los formatos generados por la grilla.');
+  return selected;
+}
 function files(grid){
   const {format}=options(grid.EXPORT_FORMAT,grid.PDF_GROUPING);
   const target=grid.EXPORT_PATH;
@@ -49,4 +55,4 @@ async function generate(company,grid,data,now=new Date()){
     }finally{await fs.rm(temp,{force:true});}
   }
 }
-module.exports={groups,options,files,generate,attachmentName};
+module.exports={groups,options,files,generate,attachmentName,emailFormat};
