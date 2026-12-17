@@ -596,7 +596,7 @@ function updateSelection() {
 
   const boxes = $$('.row-check');
   if(!selectedProducts.size)selectionTypes.clear();
-  for(const box of boxes)if(selectedProducts.has(box.value))selectionTypes.set(box.value,box.dataset.kind==='ACCIONADO'?'MODULOS':box.dataset.kind);
+  for(const box of boxes)if(selectedProducts.has(box.value))selectionTypes.set(box.value,box.dataset.kind);
 
   boxes.forEach(box => { box.checked = selectedProducts.has(box.value); });
 
@@ -609,6 +609,9 @@ function updateSelection() {
   $('#selectionCount').textContent = `${selectedProducts.size} producto(s) seleccionado(s)`;
 
   $('#excludeSelected').disabled=!canExclude()||!selectedProducts.size;
+  const kinds = new Set([...selectedProducts].map(code => selectionTypes.get(code)));
+  $('#markActioned').disabled = !kinds.has('MODULOS');
+  $('#removeActioned').disabled = !kinds.has('ACCIONADO');
   $('#clearSelection').disabled = selectedProducts.size === 0;
 
 }
@@ -668,7 +671,8 @@ async function loadStock() {
 
 async function changeClassification(classification) {
 
-  const codAlfas = [...selectedProducts];
+  const sourceKind = classification === 'ACCIONADO' ? 'MODULOS' : 'ACCIONADO';
+  const codAlfas = [...selectedProducts].filter(code => selectionTypes.get(code) === sourceKind);
 
   if (codAlfas.length > 500) return toast('Podés actualizar hasta 500 productos por operación.', true);
 
@@ -864,9 +868,9 @@ $('#stockRows').addEventListener('change', event => {
 
 $('#clearSelection').addEventListener('click', () => { selectedProducts.clear(); updateSelection(); });
 
-$('#toModulesButton').addEventListener('click', () => changeClassification('MODULOS'));
+$('#removeActioned').addEventListener('click', () => changeClassification('MODULOS'));
 
-$('#toActionedButton').addEventListener('click', () => changeClassification('ACCIONADO'));
+$('#markActioned').addEventListener('click', () => changeClassification('ACCIONADO'));
 
 $('#refreshButton').addEventListener('click', refreshStock);
 
@@ -999,7 +1003,7 @@ function renderGridState() {
     }
     if (rules.priceList) { const list = JSON.parse(rules.priceList); parts.push('Lista: ' + list[0]); parts.push('Versión: ' + list[1]); }
     if (rules.type) parts.push('Vista: ' + rules.type);
-    if (rules.actioned) parts.push('Clasificación: ' + ({confirmed:'Pasados a accionado',modules:'Pasados a módulos',pending:'Pendientes de clasificar',classified:'Todos los clasificados',possible:'Posibles accionados',unconfirmed:'Sin confirmar como accionado'}[rules.actioned] || rules.actioned));
+    if (rules.actioned) parts.push('Clasificación: ' + ({confirmed:'Accionados',regular:'Regulares',modules:'Pasados a módulos',pending:'Pendientes de clasificar',classified:'Todos los clasificados',possible:'Posibles accionados',unconfirmed:'Sin confirmar como accionado'}[rules.actioned] || rules.actioned));
     if (rules.positiveStock) parts.push('Stock: Mayor que 0');
     if (rules.search) parts.push('Búsqueda: ' + rules.search);
   }
@@ -1435,7 +1439,10 @@ $('#bulkTab').addEventListener('change',event=>{
   const index=Number(event.target.value);
   event.target.value='';
   if(!selectedProducts.size)return toast('Marcá los productos que querés asignar.',true);
-  if(index>=0&&[...selectedProducts].some(code=>selectionTypes.get(code)!==stockTabs[index].type))
+  if(index>=0&&[...selectedProducts].some(code => {
+    const kind = selectionTypes.get(code);
+    return (kind === 'ACCIONADO' ? 'MODULOS' : kind) !== stockTabs[index].type;
+  }))
     return toast('Seleccioná solo productos del tipo de la solapa.',true);
   assignTab(selectedProducts,index);
   selectedProducts.clear();

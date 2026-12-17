@@ -76,7 +76,7 @@ test('superadministrador puede elegir la empresa al crear un usuario', async () 
 
 test('conserva seleccion entre paginas y aplica la accion a todos los seleccionados', async () => {
   const h = harness();
-  vm.runInContext("state.user = { role: 'ADMIN' }; selectedProducts.add('A'); state.page = 2; selectedProducts.add('B');", h.context);
+  vm.runInContext("state.user = { role: 'ADMIN' }; selectedProducts.add('A'); selectionTypes.set('A','MODULOS'); state.page = 2; selectedProducts.add('B'); selectionTypes.set('B','MODULOS');", h.context);
   h.context.product = { COD_ALFA: 'A' };
   assert.match(vm.runInContext('rowHtml(product)', h.context), /value="A" checked/);
   let sent;

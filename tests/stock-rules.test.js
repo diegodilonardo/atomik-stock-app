@@ -35,3 +35,9 @@ test('las exclusiones se guardan por código alfa sin modificar otras grillas',(
     assert.throws(()=>normalizeRules({excludedCodes},true),{status:400});
   }
 });
+
+test('conserva los filtros de clasificación nuevos y anteriores', () => {
+  for (const actioned of ['regular','confirmed','possible','pending','modules','classified','unconfirmed']) {
+    assert.equal(normalizeRules({actioned}, true).actioned, actioned);
+  }
+});

@@ -24,4 +24,14 @@ test('actualiza la selección sin casillas y con una o varias filas',()=>{
   boxes.push({value:'B',dataset:{kind:'ACCIONADO'}});
   update();
   assert.equal(controls['#selectAll'].indeterminate,true);
+  assert.equal(controls['#markActioned'].disabled,false);
+  assert.equal(controls['#removeActioned'].disabled,true);
+  selectedProducts.add('B');
+  update();
+  assert.equal(controls['#removeActioned'].disabled,false);
+  assert.equal(controls['#markActioned'].disabled,false);
+  selectedProducts.delete('A');
+  update();
+  assert.equal(controls['#markActioned'].disabled,true);
+  assert.equal(controls['#removeActioned'].disabled,false);
 });

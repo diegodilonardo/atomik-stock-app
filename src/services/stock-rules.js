@@ -37,7 +37,7 @@ function normalizeRules(input = {}, strict = false) {
   if (!['', 'MODULOS', 'ACCIONADO', 'SUELTOS'].includes(result.type)) throw invalid('Clasificacion invalida');
   if (input.search !== undefined && (typeof input.search !== 'string' || input.search.length > 200)) throw invalid('Busqueda invalida');
   result.actioned = input.actioned ?? '';
-  if (!['', 'confirmed', 'possible', 'unconfirmed', 'pending', 'modules', 'classified'].includes(result.actioned)) throw invalid('Filtro de clasificación inválido');
+  if (!['', 'confirmed', 'possible', 'regular', 'unconfirmed', 'pending', 'modules', 'classified'].includes(result.actioned)) throw invalid('Filtro de clasificación inválido');
   result.search = (input.search || '').trim();
   if (![undefined, false, true, 'false', 'true', '0', '1'].includes(input.positiveStock)) throw invalid('Regla de stock invalida');
   result.positiveStock = [true, 'true', '1'].includes(input.positiveStock);
@@ -45,6 +45,7 @@ function normalizeRules(input = {}, strict = false) {
 }
 
 const CLASSIFICATION = "CASE WHEN S.NIVEL=950 THEN COALESCE(C.CLASSIFICATION,'MODULOS') WHEN S.NIVEL=900 THEN 'SUELTOS' ELSE 'SIN_CLASIFICAR' END";
+const DISCOUNTED = `CASE WHEN S.PARES>0 AND COALESCE(P.PRECIO,S.PRECIO)<COALESCE(P.P_BAS,S.P_BAS) THEN 1 ELSE 0 END`;
 const FROM_WHERE = `FROM dbo.STOCK_CURRENT S
   LEFT JOIN dbo.COMPANY_PRICE_FACTORS FCTR ON FCTR.ID_EMPRESA=S.ID_EMPRESA
     AND FCTR.MARCA=COALESCE(S.MARCA,N'') AND FCTR.NIVEL=S.NIVEL AND FCTR.ESPECIFICO=0 AND FCTR.LISTA=N''
@@ -75,7 +76,8 @@ const FROM_WHERE = `FROM dbo.STOCK_CURRENT S
       OR (@actioned='modules' AND S.NIVEL=950 AND C.CLASSIFICATION='MODULOS')
       OR (@actioned='classified' AND S.NIVEL=950 AND C.CLASSIFICATION IN ('MODULOS','ACCIONADO'))
       OR (@actioned='unconfirmed' AND (${CLASSIFICATION})<>'ACCIONADO')
-      OR (@actioned='possible' AND (${CLASSIFICATION})<>'ACCIONADO' AND S.PARES>0 AND COALESCE(P.PRECIO,S.PRECIO)<COALESCE(P.P_BAS,S.P_BAS)))
+      OR ((${CLASSIFICATION})<>'ACCIONADO' AND
+          ((@actioned='possible' AND (${DISCOUNTED})=1) OR (@actioned='regular' AND (${DISCOUNTED})=0))))
     AND (@positiveStock=0 OR S.STOCK>0)
     AND (@type='' OR ${CLASSIFICATION}=@type)
     AND NOT EXISTS (
@@ -134,7 +136,7 @@ async function queryStock(company, rules, pagination = null) {
       ) THEN 1 ELSE 0 END AS BIT) AS ACTIONED_SINGLE,
       CAST(COALESCE(P.PRECIO,S.PRECIO)/NULLIF(S.PARES,0) AS DECIMAL(19,4)) AS PRICE_WHOLESALE,
       CAST(COALESCE(P.P_BAS,S.P_BAS)/NULLIF(S.PARES,0) AS DECIMAL(19,4)) AS PRICE_BASE,
-      CAST(CASE WHEN (${CLASSIFICATION})<>'ACCIONADO' AND S.PARES>0 AND COALESCE(P.PRECIO,S.PRECIO)<COALESCE(P.P_BAS,S.P_BAS) THEN 1 ELSE 0 END AS BIT) AS POSSIBLE_ACTIONED,
+      CAST(CASE WHEN (${CLASSIFICATION})<>'ACCIONADO' AND (${DISCOUNTED})=1 THEN 1 ELSE 0 END AS BIT) AS POSSIBLE_ACTIONED,
       COALESCE(LIST_EXACT.FACTOR,LIST_BRAND.FACTOR,EXACT_FACTOR.FACTOR,FCTR.FACTOR,@factor) AS PUBLIC_PRICE_FACTOR,
       CAST(ROUND(COALESCE(P.PRECIO,S.PRECIO)/NULLIF(S.PARES,0)*COALESCE(LIST_EXACT.FACTOR,LIST_BRAND.FACTOR,EXACT_FACTOR.FACTOR,FCTR.FACTOR,@factor),0) AS DECIMAL(19,4)) AS PRICE_PUBLIC
     ${FROM_WHERE} ORDER BY S.DMODC,S.DCOLORC,S.TALLC,S.COD_ALFA,S.DEPOSITO,S.NIVEL ${limit}`);
