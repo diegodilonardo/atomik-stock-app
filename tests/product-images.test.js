@@ -61,16 +61,16 @@ test('incrusta fotos en el Excel, reutiliza la imagen y conserva el nombre', asy
     book.eachSheet(worksheet => worksheet.eachRow(row => {
       assert.ok(row.cellCount <= 24, 'El fondo no debe crear celdas hasta XFD en cada fila');
     }));
-    assert.equal(sheet.getImages().length, 2);
+    assert.equal(sheet.getImages().length, 3);
     assert.equal(sheet.getImages()[0].imageId, sheet.getImages()[1].imageId);
     assert.equal(sheet.getCell('T3').value, '2620034501.png');
     assert.equal(sheet.getCell('B5').value, 'No Existe la Imagen');
     const ExcelJS = require('exceljs');
     const loaded = new ExcelJS.Workbook();
     await loaded.xlsx.load(await book.xlsx.writeBuffer());
-    assert.equal(loaded.getWorksheet('MODULOS').getImages().length, 2);
+    assert.equal(loaded.getWorksheet('MODULOS').getImages().length, 3);
     const profile = require('../src/services/excel-format.json');
-    for (const name of ['MODULOS', 'ACCIONADO', 'RESUMEN']) {
+    for (const name of ['MODULOS', 'RESUMEN']) {
       const actual = loaded.getWorksheet(name), expected = profile.sheets[name];
       assert.equal(actual.sheetProtection.sheet, true);
       assert.equal(actual.sheetProtection.hashValue, expected.protection.hashValue);
@@ -85,12 +85,12 @@ test('incrusta fotos en el Excel, reutiliza la imagen y conserva el nombre', asy
     }
     assert.equal(loaded.getWorksheet('MODULOS').getCell('M3').protection.locked, false);
     const background = profile.sheets.MODULOS.rows[2].styles[2].fill;
-    for (const name of ['MODULOS', 'ACCIONADO', 'SUELTOS', 'RESUMEN', 'PEDIDO']) {
+    for (const name of ['MODULOS', 'SUELTOS', 'RESUMEN', 'PEDIDO']) {
       const worksheet = loaded.getWorksheet(name);
       assert.deepEqual(worksheet.getCell('Y5').fill, background);
       assert.deepEqual(worksheet.getCell('XFD100').fill, background);
     }
-    for (const [name, last] of [['MODULOS', 5], ['ACCIONADO', 3]]) {
+    for (const [name, last] of [['MODULOS', 6]]) {
       const worksheet = loaded.getWorksheet(name);
       assert.equal(worksheet.getCell(`M${last}`).protection.locked, false);
       assert.notDeepEqual(worksheet.getCell(`M${last}`).fill, background);
@@ -116,13 +116,13 @@ test('incrusta fotos en el Excel, reutiliza la imagen y conserva el nombre', asy
     assert.match(loaded.getWorksheet('SUELTOS').getCell('L5').dataValidation.formulae[0], /L5<=L4/);
     assert.equal(loaded.getWorksheet('PEDIDO').getCell('A2').formula,
       `IF($D2="","",INDEX('CONSOLIDADO'!$A$1:$A$5,$D2))`);
-    for (const [row, sheetName, sourceRow] of [[1, 'MODULOS', 3], [3, 'MODULOS', 5], [4, 'ACCIONADO', 3]]) {
+    for (const [row, sheetName, sourceRow] of [[1, 'MODULOS', 3], [3, 'MODULOS', 5], [4, 'MODULOS', 6]]) {
       for (const [col, sourceCol] of [['A', 'K'], ['B', 'L'], ['C', 'M']]) {
         assert.equal(loaded.getWorksheet('CONSOLIDADO').getCell(`${col}${row}`).formula,
           `IF('${sheetName}'!M${sourceRow}>0,'${sheetName}'!${sourceCol}${sourceRow},0)`);
       }
     }
-    for (const sheetName of ['MODULOS', 'ACCIONADO']) {
+    for (const sheetName of ['MODULOS']) {
       const validation = loaded.getWorksheet(sheetName).getCell('M3').dataValidation;
       assert.equal(validation.type, 'custom');
       assert.equal(validation.errorStyle, 'stop');

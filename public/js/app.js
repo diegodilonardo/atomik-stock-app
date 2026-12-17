@@ -77,7 +77,7 @@ let selectedExcelColumns;
 
 const excelColumnOptions = { image:'Imagen', year:'Año', model:'Modelo', color:'Color', curve:'Curva (módulos)', pairs:'Pares por talle (módulos)', sex:'Sexo', age:'Edad', discipline:'Disciplina', wholesale:'Precio mayorista', public:'Precio público', base:'Precio base', brand:'Marca', license:'Licencia' };
 
-const stockSheetOptions={hideStockModules:'MÓDULOS',hideStockActioned:'ACCIONADO',hideStockSingles:'SUELTOS'};
+const stockSheetOptions={hideStockModules:'MÓDULOS REGULARES',hideStockActioned:'MÓDULOS ACCIONADOS',hideStockSingles:'SUELTOS'};
 const defaultExcelColumns = Object.keys(excelColumnOptions).filter(key => !['base','brand','license'].includes(key));
 
 function renderExcelColumns() {
@@ -596,7 +596,7 @@ function updateSelection() {
 
   const boxes = $$('.row-check');
   if(!selectedProducts.size)selectionTypes.clear();
-  for(const box of boxes)if(selectedProducts.has(box.value))selectionTypes.set(box.value,box.dataset.kind);
+  for(const box of boxes)if(selectedProducts.has(box.value))selectionTypes.set(box.value,box.dataset.kind==='ACCIONADO'?'MODULOS':box.dataset.kind);
 
   boxes.forEach(box => { box.checked = selectedProducts.has(box.value); });
 
@@ -1329,6 +1329,7 @@ function syncTabDownload(){
     ?JSON.stringify({stockTabs,excludedCodes:[...excludedCodes]}):'';
 }
 function tabPicker(type,codes){
+  if(type==='ACCIONADO')type='MODULOS';
   if(!canExclude())return '';
   return `<div class="stock-tab-slot" data-type="${escapeHtml(type)}" data-codes="${escapeHtml(JSON.stringify(codes))}">${tabOptions(type,codes)}</div>`;
 }

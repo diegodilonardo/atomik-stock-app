@@ -16,9 +16,11 @@ function applyColumns(book, selection, products, target) {
     const sheet=target||book.getWorksheet(name);
     if (!sheet) continue;
     const stockKey={MODULOS:'hideStockModules',ACCIONADO:'hideStockActioned',SUELTOS:'hideStockSingles'}[name];
+    const hideRow=i=>selected.has(name==='MODULOS'&&products[name][i]?.WEB_CLASSIFICATION==='ACCIONADO'?'hideStockActioned':stockKey);
+    const rowVisibility=name==='MODULOS'&&products[name].length>0;
     if(name==='SUELTOS'&&!sheet.singlesList){for(const row of products.SUELTOS)sheet.getRow(row.EXCEL_IMAGE_ROW+1).hidden=selected.has(stockKey);}
-    else sheet.getColumn(14).hidden=selected.has(stockKey);
-    if(selected.has(stockKey)){
+    else sheet.getColumn(14).hidden=rowVisibility?products[name].every((_,i)=>hideRow(i)):selected.has(stockKey);
+    if(selected.has(stockKey)||(rowVisibility&&selected.has('hideStockActioned'))){
       const validateOrder=cell=>{
         cell.dataValidation={type:'custom',allowBlank:true,formulae:[`AND(ISNUMBER(${cell.address}),${cell.address}=INT(${cell.address}),${cell.address}>=0)`],
           showErrorMessage:true,errorStyle:'stop',errorTitle:'Pedido inválido',error:'Ingresá una cantidad entera mayor o igual a cero.',
@@ -35,6 +37,7 @@ function applyColumns(book, selection, products, target) {
         }
       }else{
         for(let r=3;r<=sheet.rowCount;r++){
+          if(rowVisibility&&!hideRow(r-3))continue;
           sheet.getCell(r,14).value=null;
           const order=sheet.getCell(r,13);if(order.dataValidation?.type)validateOrder(order);
         }

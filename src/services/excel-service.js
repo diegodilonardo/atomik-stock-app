@@ -215,6 +215,19 @@ async function buildWorkbook(company, rows = null, excelColumns, stockTabs) {
     const sheet=workbook.getWorksheet(tab.name);
     if(pictures)await embedProductImages(workbook,sheet,tab.photos,company.IMAGE_DIRECTORY,index,imageCache,company);
     require('./excel-columns').applyColumns(workbook,excelColumns,{[tab.type]:tab.photos},sheet);
+    if(tab.type==='SUELTOS'){
+      for(const [i,product] of tab.photos.entries()){
+        if(!product.ACTIONED_SINGLE)continue;
+        const first=product.EXCEL_IMAGE_ROW||i+3;
+        for(let n=first;n<first+(product.EXCEL_IMAGE_SPAN||1);n++){
+          sheet.getRow(n).eachCell(cell=>{
+            if(cell.isMerged&&cell.master!==cell)return;
+            if(cell.protection?.locked===false)return;
+            cell.style={...cell.style,fill:{type:'pattern',pattern:'solid',fgColor:{argb:'FFFFF0CD'}}};
+          });
+        }
+      }
+    }
     // ExcelJS does not escape apostrophes in print-area defined names.
     if(tab.name.includes("'")){
       delete sheet.pageSetup.printArea;

@@ -21,8 +21,8 @@ test('ACCIONADO se omite sin productos y resumen y pedido conservan referencias 
     }));
     if (rows.length) assert.match(loaded.getWorksheet('PEDIDO').getCell('A2').formula, /CONSOLIDADO/);
   }
-  const populated = await buildWorkbook(company, [{ ...row, WEB_CLASSIFICATION: 'ACCIONADO' }]);
+  const populated = await buildWorkbook(company, [{ ...row, WEB_CLASSIFICATION: 'ACCIONADO' }],undefined,[{name:'ACCIONADO',type:'MODULOS',codes:[row.COD_ALFA]}]);
   assert.ok(populated.getWorksheet('ACCIONADO'));
-  assert.equal(Boolean(populated.getWorksheet('RESUMEN').getRow(7).hidden), false);
-  assert.match(populated.getWorksheet('RESUMEN').getCell('G7').formula, /ACCIONADO/);
+  assert.equal(Boolean(populated.getWorksheet('RESUMEN').getRow(6).hidden), false);
+  assert.match(populated.getWorksheet('RESUMEN').getCell('G6').formula, /ACCIONADO/);
 });

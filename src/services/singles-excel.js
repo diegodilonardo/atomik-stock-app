@@ -16,7 +16,7 @@ function configureSingles(workbook, products, company, name='SUELTOS') {
   const groups = new Map();
   for (const row of products) {
     if (Number(row.STOCK) <= 0) continue;
-    const key = JSON.stringify([row.ID_EMPRESA, row.MARCA, row.LICENCIA, row.RUBRO, row.COD_ANIO, row.COD_TEM,
+    const key = JSON.stringify([row.ID_EMPRESA, row.ACTIONED_SINGLE, row.MARCA, row.LICENCIA, row.RUBRO, row.COD_ANIO, row.COD_TEM,
       row.MODC || row.CODIGO || row.COD_ALFA, row.COLORC || row.DCOLORC,
       row.DMODC, row.DCOLORC, row.SEXO, row.EDAD, row.DISCIPLINA, row.DEPOSITO]);
     if (!groups.has(key)) groups.set(key, []);
