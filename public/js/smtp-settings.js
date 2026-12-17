@@ -1,5 +1,9 @@
 (()=>{
  const el=id=>document.getElementById(id);let version=0,busy=false;
+ el('smtpPort').addEventListener('input',()=>{
+  const port=Number(el('smtpPort').value);
+  if([25,587,465].includes(port))el('smtpSecure').value=String(port===465);
+ });
  async function request(method,body){
   const res=await fetch('/api/smtp',{method,headers:{'Content-Type':'application/json',...(new URLSearchParams(location.search).get('company')?{'X-Company-ID':new URLSearchParams(location.search).get('company')}:{})},...(body?{body:JSON.stringify(body)}:{})});
   const data=await res.json();if(!res.ok)throw new Error(data.error||'No se pudo guardar SMTP');return data;

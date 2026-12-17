@@ -43,3 +43,17 @@ test('archivo ausente indica regenerar antes de enviar o descargar',async()=>{
  await assert.rejects(buildGridDraft({},grid),e=>e.status===400&&e.message.includes('Generar ahora')&&!e.message.includes('ENOENT'));
  await assert.rejects(sendGridEmail({},grid,{SMTP_HOST:'smtp.example.com',SMTP_FROM:'a@example.com'},()=>{throw Error('No debe conectar');}),/No se encuentra el Excel/);
 });
+test('puerto 25 con STARTTLS conserva el remitente y la autenticación de la empresa',async()=>{
+ const {validate}=require('../src/services/smtp-settings');
+ const env=validate({host:'smtp.example.com',port:25,secure:false,from:'test@example.com',user:'test@example.com',maxMb:20});
+ let options;
+ await sendGridEmail({},{EXPORT_PATH:__filename,EMAIL_RECIPIENTS:'a@example.com'},
+  {...env,SMTP_PASSWORD:'test'},config=>{
+   options=config;
+   return {sendMail:async()=>({rejected:[]}),close(){}};
+  });
+ assert.equal(options.port,25);
+ assert.equal(options.secure,false);
+ assert.equal(options.requireTLS,true);
+ assert.equal(options.auth.user,env.SMTP_FROM);
+});

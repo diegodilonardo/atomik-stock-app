@@ -252,7 +252,7 @@
       <form id="smtpForm" class="smtp-settings-form">
         <label>Servidor SMTP<input id="smtpHost" required maxlength="253" placeholder="smtp.gmail.com"></label>
         <label>Puerto<input id="smtpPort" type="number" min="1" max="65535" required></label>
-        <label>Seguridad<select id="smtpSecure"><option value="true">SSL / TLS directo (puerto 465)</option><option value="false">STARTTLS (habitualmente puerto 587)</option></select></label>
+        <label>Seguridad<select id="smtpSecure"><option value="true">SSL / TLS directo (puerto 465)</option><option value="false">STARTTLS (puertos 25 y 587)</option></select></label>
         <label>Correo remitente<input id="smtpFrom" type="email" required></label>
         <label>Usuario SMTP<input id="smtpUser" maxlength="254" autocomplete="off"></label>
         <label>Contraseña SMTP<input id="smtpPassword" type="password" autocomplete="new-password" maxlength="2048"><small id="smtpPasswordHint">Dejá vacío para conservar la contraseña guardada.</small></label>
