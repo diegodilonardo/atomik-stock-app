@@ -19,8 +19,11 @@ function permit(action){
   return (req,res,next)=>req.user.gridActions.includes(action)?next():res.status(403).json({error:denied().message});
 }
 function canManage(user,company,grid){
+  if(grid.ID_EMPRESA!==user.companyId)return false;
   if(user.role==='ADMIN')return true;
-  return grid.CREATED_BY===user.id && (!grid.EXPORT_PATH||grid.SCHEDULE_OWNER===user.id) &&
+  const assignedFolder=grid.SCHEDULE_OWNER==null && grid.EXPORT_DIRECTORY &&
+    user.gridActions?.includes('schedule') && (!grid.EMAIL_ENABLED||user.gridActions.includes('email'));
+  return grid.CREATED_BY===user.id && Boolean(!grid.EXPORT_PATH||grid.SCHEDULE_OWNER===user.id||assignedFolder) &&
     (!company.allowedBrands || (grid.rules.brand.length>0 && grid.rules.brand.every(b=>company.allowedBrands.includes(brandName(b)))));
 }
 function checkGrid(req,grid){

@@ -4,7 +4,7 @@ const {permit,checkGrid,limitRules,present,denied}=require('../services/grid-per
 const { normalizeRules, invalid, validatePriceList } = require('../services/stock-rules');
 const { getGrid, serializeGrid } = require('../services/grid-service');
 const router = express.Router();
-const { validateSchedule, rescheduleDate } = require('../services/grid-scheduler');
+const { scheduleForUser, rescheduleDate } = require('../services/grid-scheduler');
 const { withCompanyLock } = require('../services/daily-job');
 
 router.put('/:id/schedule', permit('schedule'), async (req, res, next) => {
@@ -18,9 +18,8 @@ router.put('/:id/schedule', permit('schedule'), async (req, res, next) => {
       checkGrid(req,grid);
       if(email.enabled&&!req.user.gridActions.includes('email'))throw denied();
       const delegated=req.user.role!=='ADMIN';
-      const path=delegated?require('node:path').resolve(__dirname,'../../output/grillas',String(req.user.companyId),String(req.user.id),grid.ID_GRID+'.xlsx'):req.body.path;
       const {format,grouping}=require('../services/grid-files').options(req.body.format??grid.EXPORT_FORMAT,req.body.grouping??grid.PDF_GROUPING);
-      const schedule=validateSchedule({...req.body,path},grid);
+      const schedule=scheduleForUser(req.body,grid,req.user);
       const pool = await getPool();
       return pool.request().input('company', sql.Int, req.user.companyId).input('id', sql.Int, Number(req.params.id))
         .input('version', sql.Int, req.body.version).input('user', sql.Int, req.user.id)

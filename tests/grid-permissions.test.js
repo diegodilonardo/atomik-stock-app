@@ -43,3 +43,19 @@ test('la tarea diaria revisa permisos, empresa y marcas antes de generar y envia
     Object.assign(row,original);
   }
 });
+test('el creador puede programar su marca en la carpeta asignada por administración',()=>{
+  const {scheduleForUser}=require('../src/services/grid-scheduler');
+  const assigned={...grid,NAME:'WAKE',SCHEDULE_OWNER:null,EXPORT_DIRECTORY:'C:\\Grillas',EMAIL_ENABLED:true};
+  assert.equal(present(assigned,req).canManage,true);
+  const body={enabled:true,time:'13:17',path:'C:\\Otra'};
+  const saved=scheduleForUser(body,assigned,user);
+  assert.equal(saved.path,'C:\\Grillas\\WAKE.xlsx');
+  assert.equal(saved.directory,assigned.EXPORT_DIRECTORY);
+  assert.equal(scheduleForUser({enabled:false},assigned,user).directory,assigned.EXPORT_DIRECTORY);
+  for(const override of [{ID_EMPRESA:2},{CREATED_BY:5},{SCHEDULE_OWNER:5},{rules:{brand:['OTRA']}}]){
+    assert.throws(()=>checkGrid(req,{...assigned,...override}),{status:403});
+  }
+  for(const gridActions of [[],['email'],['schedule']]){
+    assert.throws(()=>checkGrid({...req,user:{...user,gridActions}},assigned),{status:403});
+  }
+});

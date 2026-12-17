@@ -8,6 +8,16 @@ const { generate } = require('./grid-files');
 const logger = require('../utils/logger');
 const TIMEZONE = 'America/Argentina/Buenos_Aires';
 
+function scheduleForUser(body,grid,user){
+  if(user.role==='ADMIN')return validateSchedule(body,grid);
+  // A delegated user may reuse the assigned folder, never supply a new server path.
+  const path=grid.EXPORT_DIRECTORY||require('node:path').resolve(__dirname,'../../output/grillas',
+    String(user.companyId),String(user.id),grid.ID_GRID+'.xlsx');
+  const schedule=validateSchedule({...body,path},grid);
+  if(!schedule.enabled && grid.EXPORT_DIRECTORY)schedule.directory=grid.EXPORT_DIRECTORY;
+  return schedule;
+}
+
 function validateSchedule(body, grid) {
   if (typeof body.enabled !== 'boolean') throw invalid('Indique si la exportacion esta activa');
   if (!body.enabled) return { enabled: false, time: null, path: null };
@@ -102,4 +112,4 @@ function startGridScheduler() {
   cron.schedule('* * * * *', run, { timezone: TIMEZONE, noOverlap: true });
   run();
 }
-module.exports = { validateSchedule, refreshExportPath, localClock, rescheduleDate, runScheduledExports, startGridScheduler };
+module.exports = { validateSchedule, scheduleForUser, refreshExportPath, localClock, rescheduleDate, runScheduledExports, startGridScheduler };
