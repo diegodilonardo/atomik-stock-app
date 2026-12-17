@@ -25,9 +25,10 @@ function files(grid){
   const {format}=options(grid.EXPORT_FORMAT,grid.PDF_GROUPING);
   const target=grid.EXPORT_PATH;
   if(!target||format!=='excel'&&!/\.xlsx$/i.test(target))throw invalid('Falta una ruta de exportación válida.');
+  const dated=grid.EXPORT_FILE_AT?path.join(path.dirname(target),attachmentName(target,grid.EXPORT_FILE_AT)):target;
   return [
-    ...(format==='pdf'?[]:[grid.EXPORT_FILE_AT?path.join(path.dirname(target),attachmentName(target,grid.EXPORT_FILE_AT)):target]),
-    ...(format==='excel'?[]:[target.replace(/\.xlsx$/i,'.pdf')])
+    ...(format==='pdf'?[]:[dated]),
+    ...(format==='excel'?[]:[dated.replace(/\.xlsx$/i,'.pdf')])
   ];
 }
 async function generate(company,grid,data,now=new Date()){
@@ -44,7 +45,7 @@ async function generate(company,grid,data,now=new Date()){
     const temp=target+'.'+randomUUID()+'.tmp';
     try{
       await fs.writeFile(temp,buffer);
-      await fs.rename(temp,target);
+      await fs.copyFile(temp,target,fs.constants.COPYFILE_EXCL);
     }finally{await fs.rm(temp,{force:true});}
   }
 }

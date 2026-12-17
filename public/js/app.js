@@ -1206,9 +1206,6 @@ function renderSchedule() {
   $('#exportFormat').value=selectedGrid?.EXPORT_FORMAT||'excel';
   $('#pdfGrouping').value=selectedGrid?.PDF_GROUPING||'none';
   $('#pdfGrouping').disabled=!canGrid('schedule')||$('#exportFormat').value==='excel';
-  $('#downloadGridEmail').disabled=manualGridBusy||selectedGrid?.EXPORT_STATUS!=='SUCCESS';
-  $('#generateGridNow').disabled=manualGridBusy||!selectedGrid?.EXPORT_PATH;
-  $('#emailGridNow').disabled=manualGridBusy||selectedGrid?.EXPORT_STATUS!=='SUCCESS'||!selectedGrid?.EMAIL_RECIPIENTS;
   $('#scheduleSummary').textContent = !selectedGrid ? 'Sin grilla seleccionada'
     : selectedGrid.EXPORT_ENABLED ? `Activa · Todos los días a las ${selectedGrid.EXPORT_TIME} · Hora de Argentina` : 'Desactivada';
 
@@ -1223,6 +1220,13 @@ function renderSchedule() {
   $('#gridEmailRecipients').value=selectedGrid?.EMAIL_RECIPIENTS||'';
   $('#gridEmailSubject').value=selectedGrid?.EMAIL_SUBJECT||'';
   $('#gridEmailBody').value=selectedGrid?.EMAIL_BODY||'';
+  renderExportStatus();
+}
+
+function renderExportStatus(){
+  $('#downloadGridEmail').disabled=manualGridBusy||selectedGrid?.EXPORT_STATUS!=='SUCCESS';
+  $('#generateGridNow').disabled=manualGridBusy||!selectedGrid?.EXPORT_PATH;
+  $('#emailGridNow').disabled=manualGridBusy||selectedGrid?.EXPORT_STATUS!=='SUCCESS'||!selectedGrid?.EMAIL_RECIPIENTS;
   $('#gridEmailStatus').textContent=selectedGrid?.EMAIL_STATUS==='SENT'?'Último correo aceptado por el servidor: '+dateTime(selectedGrid.EMAIL_SENT_AT):selectedGrid?.EMAIL_STATUS==='ERROR'?'Exportación generada. Correo no confirmado: '+selectedGrid.EMAIL_ERROR:'El envío usa el SMTP de esta empresa y los destinatarios guardados. El envío automático requiere exportación diaria activa.';
 
   const status = selectedGrid?.EXPORT_STATUS;
@@ -1233,12 +1237,30 @@ function renderSchedule() {
 
     : status === 'ERROR' ? `No se pudo exportar: ${selectedGrid.EXPORT_ERROR}. Se volverá a intentar al día siguiente.`
 
-    : status === 'RUNNING' ? 'Exportación iniciada. Si la aplicación se interrumpió, verificá el archivo de destino.'
+    : status === 'RUNNING' ? 'Generando los archivos en el servidor…'
 
     : 'Sin ejecuciones registradas.';
 
 }
 
+let checkingSchedule=false;
+async function refreshScheduleStatus(){
+  const grid=selectedGrid;
+  if(checkingSchedule||manualGridBusy||document.hidden||!grid?.EXPORT_ENABLED||!$('#schedulePanel').open)return;
+  checkingSchedule=true;
+  try{
+    const latest=await api('/api/grids/'+grid.ID_GRID);
+    if(manualGridBusy||selectedGrid!==grid||grid.VERSION!==latest.VERSION)return;
+    for(const key of ['EXPORT_LAST_DATE','EXPORT_STATUS','EXPORT_FINISHED_AT','EXPORT_ERROR','EMAIL_STATUS','EMAIL_ERROR','EMAIL_SENT_AT']){
+      grid[key]=latest[key];
+    }
+    renderExportStatus();
+  }catch{
+    if(selectedGrid===grid)$('#scheduleStatus').textContent='No se pudo consultar el estado. Se volverá a consultar en 15 segundos.';
+  }finally{checkingSchedule=false;}
+}
+$('#schedulePanel').addEventListener('toggle',refreshScheduleStatus);
+setInterval(refreshScheduleStatus,15000);
 
 async function requestGridAction(grid,action){
   const url='/api/grids/'+grid.ID_GRID;
