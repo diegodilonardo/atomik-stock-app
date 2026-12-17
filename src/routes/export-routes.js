@@ -27,7 +27,7 @@ router.post('/download', readGridExport);
 async function readGridExport(req, res, next) {
   try {
     const grid = req.query.gridId ? await getGrid(req.user.companyId, req.query.gridId, req.company) : null;
-    const rules = grid ? grid.rules : normalizeRules(req.method==='POST'?{...req.query,stockTabs:req.body?.stockTabs,excludedCodes:req.body?.excludedCodes}:req.query);
+    const rules = grid ? grid.rules : normalizeRules(req.method==='POST'?{...req.query,stockOrder:req.body?.stockOrder??req.query.stockOrder,stockTabs:req.body?.stockTabs,excludedCodes:req.body?.excludedCodes}:req.query);
     const { data } = await queryStock(req.company, rules);
     if(req.query.format==='pdf'){
       if(!grid)return res.status(400).json({error:'Elegí una grilla guardada.'});

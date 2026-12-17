@@ -100,7 +100,77 @@ $('#stockOrderControls').innerHTML = priorities.map(i =>
   '</select></label><select aria-label="Dirección de la prioridad '+i+'" id="sortDir'+i+'">'+
   '<option value="">Ascendente ↑</option><option value="-">Descendente ↓</option></select></div>'
 ).join('');
+let modelSequence=[], modelRows=[], modelRequest=0, modelScope='';
 function readStockOrder(){
+  const criteria=readCriteria(), enabled=Boolean($('#manualStockEnabled').checked);
+  return modelSequence.length || enabled ? {criteria,models:modelSequence,enabled} : criteria;
+}
+function showModels(index=0){
+  const list=$('#stockModels');
+  list.innerHTML=modelRows.map(({model,brand},i)=>
+    '<option>'+(i+1)+'. '+escapeHtml(model)+' · '+escapeHtml(brand)+'</option>').join('');
+  list.selectedIndex=index;
+  $('#stockModelStatus').textContent=modelRows.length+' modelos de todas las páginas de esta vista.';
+  updateModelButtons();
+}
+function updateModelButtons(){
+  const i=$('#stockModels').selectedIndex;
+  for(const button of $$('#stockMoves button')){
+    button.disabled=i<0 || (['up','first'].includes(button.dataset.move)?i===0:i>=modelRows.length-1);
+  }
+}
+async function loadStockModels(force=false){
+  if(!$('#manualStockPanel').open)return;
+  const params=rulesParams(currentRules()), options=exclusionRequest();
+  params.set('modelsOnly','1');
+  const scope=params.toString()+(options.body||'');
+  if(!force && modelScope===scope)return;
+  modelScope=scope;
+  const request=++modelRequest;
+  modelRows=[];
+  showModels();
+  $('#stockModelStatus').textContent='Cargando modelos…';
+  try{
+    const rows=await api('/api/stock?'+params,options);
+    if(request!==modelRequest)return;
+    const ranks=new Map(modelSequence.map((id,i)=>[id,i]));
+    modelRows=rows.sort((a,b)=>(ranks.get(a.id)??ranks.size)-(ranks.get(b.id)??ranks.size));
+    showModels();
+  }catch(error){
+    if(request!==modelRequest)return;
+    modelScope='';
+    $('#stockModelStatus').textContent=error.message;
+  }
+}
+function manualOrderChanged(){
+  syncTabDownload();
+  renderGridState();
+}
+$('#manualStockPanel').addEventListener('toggle',()=>loadStockModels(true));
+$('#reloadStockModels').addEventListener('click',()=>loadStockModels(true));
+$('#stockModels').addEventListener('change',updateModelButtons);
+$('#manualStockEnabled').addEventListener('change',()=>{
+  if($('#manualStockEnabled').checked && !modelSequence.length)modelSequence=modelRows.map(row=>row.id);
+  manualOrderChanged();
+});
+$('#stockMoves').addEventListener('click',event=>{
+  const i=$('#stockModels').selectedIndex;
+  const target={first:0,up:i-1,down:i+1,last:modelRows.length-1}[event.target.dataset.move];
+  if(i<0||!Number.isInteger(target)||target<0||target>=modelRows.length)return;
+  const [row]=modelRows.splice(i,1);
+  modelRows.splice(target,0,row);
+  // Mantener las posiciones de modelos temporalmente ausentes.
+  const visible=new Set(modelRows.map(item=>item.id));
+  const known=new Set(modelSequence);
+  const slots=modelSequence.concat([...visible].filter(id=>!known.has(id)));
+  let next=0;
+  modelSequence=slots.map(id=>visible.has(id)?modelRows[next++].id:id);
+  $('#manualStockEnabled').checked=true;
+  showModels(target);
+  $('#stockModels').options[target].scrollIntoView({block:'nearest'});
+  manualOrderChanged();
+});
+function readCriteria(){
   return priorities.map(i=>{
     const field=$('#sortField'+i).value;
     return field ? $('#sortDir'+i).value+field : '';
@@ -117,7 +187,13 @@ function refreshOrderControls(){
   }
 }
 function setStockOrder(value=''){
-  const keys=value.split(',');
+  modelRequest++;
+  modelScope='';
+  modelRows=[];
+  $('#stockModels').innerHTML='';
+  modelSequence=value.models||[];
+  $('#manualStockEnabled').checked=Boolean(value.enabled);
+  const keys=(value.criteria??value).split(',');
   for(const i of priorities){
     const key=keys[i-1]||'';
     $('#sortField'+i).value=key.replace(/^-/,'');
@@ -128,6 +204,8 @@ function setStockOrder(value=''){
 setStockOrder();
 $('#stockOrderControls').addEventListener('change',()=>{
   refreshOrderControls();
+  syncTabDownload();
+  loadStockModels();
   renderGridState();
   $('#downloadView').href='/api/export/download?'+rulesParams(currentRules());
 });
@@ -622,7 +700,8 @@ function rulesParams(rules) {
 
   if (viewCompanyId) params.set('viewCompanyId', viewCompanyId);
 
-  if (rules.stockOrder) params.set('stockOrder',rules.stockOrder);
+  const criteria=rules.stockOrder?.criteria??rules.stockOrder;
+  if (criteria) params.set('stockOrder',criteria);
   if (rules.excelColumns !== undefined) params.set('excelColumns', JSON.stringify(rules.excelColumns));
 
   for (const key of ['brand', 'license', 'rubro', 'year', 'season', 'level']) for (const value of rules[key]) params.append(key, value);
@@ -678,6 +757,7 @@ async function loadStock() {
   $('#downloadSimple').href = '/api/export/simple?' + params;
 
   syncTabDownload();
+  loadStockModels();
   params.set('page', state.page); params.set('pageSize', state.pageSize);
 
   params.set('groupSizes', '1');
@@ -1444,8 +1524,9 @@ setInterval(async()=>{
 
 const selectionTypes=new Map();
 function syncTabDownload(){
-  $('#downloadView').dataset.exclusions=stockTabs.length||excludedCodes.size
-    ?JSON.stringify({stockTabs,excludedCodes:[...excludedCodes]}):'';
+  const stockOrder=readStockOrder();
+  $('#downloadView').dataset.exclusions=stockTabs.length||excludedCodes.size||stockOrder.enabled
+    ?JSON.stringify({stockTabs,stockOrder,excludedCodes:[...excludedCodes]}):'';
 }
 function tabPicker(type,codes){
   if(type==='ACCIONADO')type='MODULOS';

@@ -53,3 +53,23 @@ test('PDF y Excel ordenan por precio descendente y modelo numérico dentro de la
     rows,['model'],[{name:'Ofertas',type:'MODULOS',codes:expected}],stockOrder);
   assert.deepEqual([3,4,5].map(i=>book.getWorksheet('Ofertas').getCell('D'+i).value),expected);
 });
+
+test('orden manual guardado por marca y modelo en PDF y Excel',async()=>{
+  const {modelList,stockOrder}=require('../src/services/stock-order');
+  const {reportLines}=require('../src/services/stock-pdf');
+  const rows=['A','Z','Z','Z','B'].map((DMODC,i)=>({
+    ID_EMPRESA:1,COD_ALFA:'sku'+i,CODIGO:String(i),DMODC,DCOLORC:i===1?'Rojo':'Azul',
+    MARCA:i===3?'Otra':'Marca',NIVEL:950,STOCK:2,TALLC:'38',PARES:1,PRECIO:100
+  }));
+  const models=modelList(rows.slice(0,4),'model');
+  assert.equal(models.length,3);
+  const manual={enabled:true,criteria:'color',models:[models[1].id,models[0].id,models[2].id]};
+  const rules=normalizeRules(JSON.parse(JSON.stringify({stockOrder:manual})),true);
+  const expected=['sku2','sku1','sku0','sku3','sku4'];
+  assert.deepEqual(reportLines(rows,'none',rules.stockOrder).get('').map(i=>i.r.COD_ALFA),expected);
+  const book=await buildWorkbook({ID_EMPRESA:1,NOMBRE:'Test',PUBLIC_PRICE_FACTOR:2},
+    rows,['model'],[],rules.stockOrder);
+  assert.deepEqual(expected.map((_,i)=>book.getWorksheet('MODULOS').getCell('L'+(i+3)).value),expected);
+  assert.equal([...rows].sort(stockOrder({...manual,enabled:false}))[0].DMODC,'A');
+  assert.throws(()=>normalizeRules({stockOrder:{...manual,models:[models[0].id,models[0].id]}},true),{status:400});
+});

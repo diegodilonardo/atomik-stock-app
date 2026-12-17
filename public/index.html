@@ -153,6 +153,23 @@
             <p>Elegí hasta tres campos por prioridad. Sin selección se ordena por modelo, color y curva. El orden se aplica dentro de cada grupo del PDF y cada solapa del Excel.</p>
             <div id="stockOrderControls" class="grid-controls"></div>
             <p>Los talles agrupados se muestran siempre de menor a mayor.</p>
+            <details id="manualStockPanel">
+              <summary>Orden manual de modelos</summary>
+              <label><input type="checkbox" id="manualStockEnabled"> Usar orden manual en PDF y Excel</label>
+              <p>Elegí un modelo y movelo con las flechas. Todos sus colores y talles se mueven juntos dentro de cada grupo o solapa. Las prioridades anteriores ordenan las variantes y los modelos nuevos.</p>
+              <div style="display:flex;gap:12px;align-items:center;max-width:680px">
+                <select id="stockModels" size="8" aria-label="Modelos de la grilla" style="flex:1;min-width:0;height:220px"></select>
+                <div style="display:grid;gap:6px" id="stockMoves">
+                  <button type="button" class="secondary" data-move="first">↑ Inicio</button>
+                  <button type="button" class="secondary" data-move="up">↑ Subir</button>
+                  <button type="button" class="secondary" data-move="down">↓ Bajar</button>
+                  <button type="button" class="secondary" data-move="last">↓ Final</button>
+                </div>
+              </div>
+              <p id="stockModelStatus" role="status"></p>
+              <button type="button" class="secondary" id="reloadStockModels">Actualizar modelos</button>
+              <p>Al mover un modelo se activa el orden manual. Guardá la grilla para conservarlo. Si lo desactivás, podés volver a usarlo más adelante.</p>
+            </details>
             <label>Colores del PDF
               <select id="pdfPalette">
                 <option value="classic">Clásico · azul y verde</option>

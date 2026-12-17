@@ -47,6 +47,10 @@ async function readStock(req, res, next) {
       return res.status(400).json({ error: 'Pagina invalida' });
     }
     const rules = req.query.gridId ? (await getGrid(req.user.companyId, req.query.gridId, req.company)).rules : normalizeRules(req.method==='POST'?{...req.query,excludedCodes:req.body?.excludedCodes}:req.query);
+    if(req.query.modelsOnly==='1'){
+      const {data}=await queryStock(req.company,rules);
+      return res.json(require('../services/stock-order').modelList(data,rules.stockOrder));
+    }
     const grouped = req.query.groupSizes === '1' && (!rules.type || rules.type === 'SUELTOS')
       && (!rules.level.length || rules.level.includes('900'));
     let result;
