@@ -90,6 +90,48 @@ function renderExcelColumns() {
 
 }
 
+const orderFields = {model:'Modelo',color:'Color',curve:'Curva / talle',year:'Año',season:'Temporada',
+  brand:'Marca',license:'Licencia',rubro:'Rubro',line:'Línea',group:'Grupo',subgroup:'Subgrupo',
+  wholesale:'Precio mayorista',public:'Precio público'};
+const priorities = [1,2,3];
+$('#stockOrderControls').innerHTML = priorities.map(i =>
+  '<div><label>Prioridad '+i+'<select id="sortField'+i+'"><option value="">Sin elegir</option>'+
+  Object.entries(orderFields).map(([key,label])=>'<option value="'+key+'">'+label+'</option>').join('')+
+  '</select></label><select aria-label="Dirección de la prioridad '+i+'" id="sortDir'+i+'">'+
+  '<option value="">Ascendente ↑</option><option value="-">Descendente ↓</option></select></div>'
+).join('');
+function readStockOrder(){
+  return priorities.map(i=>{
+    const field=$('#sortField'+i).value;
+    return field ? $('#sortDir'+i).value+field : '';
+  }).filter(Boolean).join(',');
+}
+function refreshOrderControls(){
+  const fields=priorities.map(i=>$('#sortField'+i).value);
+  for(const i of priorities){
+    const select=$('#sortField'+i);
+    $('#sortDir'+i).disabled=!select.value;
+    for(const option of select.options||[]){
+      option.disabled=Boolean(option.value && option.value!==select.value && fields.includes(option.value));
+    }
+  }
+}
+function setStockOrder(value=''){
+  const keys=value.split(',');
+  for(const i of priorities){
+    const key=keys[i-1]||'';
+    $('#sortField'+i).value=key.replace(/^-/,'');
+    $('#sortDir'+i).value=key.startsWith('-')?'-':'';
+  }
+  refreshOrderControls();
+}
+setStockOrder();
+$('#stockOrderControls').addEventListener('change',()=>{
+  refreshOrderControls();
+  renderGridState();
+  $('#downloadView').href='/api/export/download?'+rulesParams(currentRules());
+});
+$('#pdfPalette').addEventListener('change', () => renderGridState());
 $('#singlesExcelFormat').addEventListener('change',()=>$('#excelColumns').dispatchEvent(new Event('change')));
 $('#excelStockSheets').addEventListener('change',()=>$('#excelColumns').dispatchEvent(new Event('change')));
 $('#excelColumns').addEventListener('change', () => {
@@ -568,7 +610,7 @@ async function loadFilters() {
 
 function currentRules() {
 
-  return { stockTabs, excludedCodes:[...excludedCodes], excelColumns: selectedExcelColumns, brand: pickers.brand.values, priceList: $('#priceListFilter').value, license: pickers.license.values, rubro: pickers.rubro.values, year: pickers.year.values, season: pickers.season.values,
+  return { stockOrder:readStockOrder(), pdfPalette: $('#pdfPalette').value || 'classic', stockTabs, excludedCodes:[...excludedCodes], excelColumns: selectedExcelColumns, brand: pickers.brand.values, priceList: $('#priceListFilter').value, license: pickers.license.values, rubro: pickers.rubro.values, year: pickers.year.values, season: pickers.season.values,
 
     actioned: $('#actionedFilter').value, level: pickers.level.values, type: state.type, search: $('#searchInput').value.trim(), positiveStock: $('#positiveStock').checked };
 
@@ -580,6 +622,7 @@ function rulesParams(rules) {
 
   if (viewCompanyId) params.set('viewCompanyId', viewCompanyId);
 
+  if (rules.stockOrder) params.set('stockOrder',rules.stockOrder);
   if (rules.excelColumns !== undefined) params.set('excelColumns', JSON.stringify(rules.excelColumns));
 
   for (const key of ['brand', 'license', 'rubro', 'year', 'season', 'level']) for (const value of rules[key]) params.append(key, value);
@@ -972,7 +1015,7 @@ $('#companyForm').addEventListener('submit', async event => {
 
 function normalizedRulesKey(rules) {
 
-  return JSON.stringify({ stockTabs:rules.stockTabs||[], excludedCodes:[...(rules.excludedCodes||[])].sort(), excelColumns: [...(rules.excelColumns || defaultExcelColumns)].sort(), brand: [...(rules.brand || [])].sort(), priceList: rules.priceList || '', license: [...(rules.license || [])].sort(), rubro: [...rules.rubro].sort(), year: [...rules.year].sort(),
+  return JSON.stringify({ stockOrder:rules.stockOrder||'', pdfPalette:rules.pdfPalette||'classic', stockTabs:rules.stockTabs||[], excludedCodes:[...(rules.excludedCodes||[])].sort(), excelColumns: [...(rules.excelColumns || defaultExcelColumns)].sort(), brand: [...(rules.brand || [])].sort(), priceList: rules.priceList || '', license: [...(rules.license || [])].sort(), rubro: [...rules.rubro].sort(), year: [...rules.year].sort(),
 
     season: [...rules.season].sort(), level: [...rules.level].sort(), type: rules.type, search: rules.search, positiveStock: rules.positiveStock, actioned: rules.actioned || '' });
 
@@ -1068,6 +1111,8 @@ async function loadGrids() {
 
 
 function applyGridRules(rules) {
+  setStockOrder(rules.stockOrder);
+  $('#pdfPalette').value = rules.pdfPalette || 'classic';
   stockTabs=StockTabs.normalize(rules.stockTabs);
   renderStockTabs();
   excludedCodes.clear();

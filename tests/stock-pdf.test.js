@@ -90,3 +90,17 @@ test('fotos del PDF mantienen tamaño y proporción con distintos márgenes',asy
     assert.equal([...pixels].filter((v,i)=>i%width===117&&v<128).length,111);
   }
 });
+
+test('el PDF respeta la paleta guardada y mantiene el estilo anterior por defecto',async()=>{
+  const {normalizeRules}=require('../src/services/stock-rules');
+  const {pdfPalette}=require('../src/services/pdf-palettes');
+  assert.deepEqual(pdfPalette(),pdfPalette('classic'));
+  assert.throws(()=>normalizeRules({pdfPalette:'constructor'},true),{status:400});
+  for(const key of ['classic','mono','forest','wine']){
+    const rules=normalizeRules({pdfPalette:key},true);
+    assert.equal(rules.pdfPalette,key);
+    const pdf=await buildStockPdf(company,[{...row,ACTIONED_SINGLE:true}], 'Stock',['model'],'none',rules.pdfPalette);
+    assert.equal(pdf.subarray(0,4).toString(),'%PDF');
+  }
+  for(const hex of Object.values(pdfPalette('mono')))assert.equal(new Set(hex.slice(1).match(/../g)).size,1);
+});

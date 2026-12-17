@@ -36,3 +36,20 @@ for(const list of [false,true])test('solapas de stock con sueltos '+(list?'en li
   assert.equal(loaded.getWorksheet('Invierno').getCell('N4').value,5);
   assert.equal(loaded.getWorksheet('Invierno').getCell('M3').protection.locked,false);
 });
+
+test('PDF y Excel ordenan por precio descendente y modelo numérico dentro de la solapa',async()=>{
+  const {reportLines}=require('../src/services/stock-pdf');
+  const {stockOrder}=normalizeRules({stockOrder:'-public,model,color'},true);
+  for(const value of ['model,-model','unknown','model,brand,color,year',{}]){
+    assert.throws(()=>normalizeRules({stockOrder:value},true),{status:400});
+  }
+  const rows=['Z10','A','Z2'].map((DMODC,i)=>({
+    ID_EMPRESA:1,COD_ALFA:DMODC,CODIGO:String(i),DMODC,DCOLORC:'Azul',NIVEL:950,
+    STOCK:5,TALLC:'38',PARES:1,PRECIO:100,PRICE_PUBLIC:i===1?99:200
+  }));
+  const expected=['Z2','Z10','A'];
+  assert.deepEqual(reportLines(rows,'none',stockOrder).get('').map(item=>item.r.DMODC),expected);
+  const book=await buildWorkbook({ID_EMPRESA:1,NOMBRE:'Test',PUBLIC_PRICE_FACTOR:2},
+    rows,['model'],[{name:'Ofertas',type:'MODULOS',codes:expected}],stockOrder);
+  assert.deepEqual([3,4,5].map(i=>book.getWorksheet('Ofertas').getCell('D'+i).value),expected);
+});

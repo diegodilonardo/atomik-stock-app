@@ -23,7 +23,7 @@ const quantity = new Intl.NumberFormat('es-AR',{maximumFractionDigits:4});
 const compare = new Intl.Collator('es',{numeric:true}).compare;
 
 const {groups:groupFields,options}=require('./grid-files');
-function reportLines(rows,grouping='line') {
+function reportLines(rows,grouping='line',order) {
   options('pdf',grouping);
   const field=groupFields[grouping];
   const groups = new Map();
@@ -41,20 +41,21 @@ function reportLines(rows,grouping='line') {
     item.amount+=r.STOCK*r.PRECIO;
     if(kind==='Singles')item.sizes.set(size,(item.sizes.get(size)||0)+r.STOCK);
   }
+  const byProduct=require('./stock-order').stockOrder(order);
   const lines=new Map();
-  for(const item of [...groups.values()].sort((a,b)=>compare(a.line,b.line)||compare(a.r.DMODC,b.r.DMODC)||compare(a.r.DCOLORC,b.r.DCOLORC))){
+  for(const item of [...groups.values()].sort((a,b)=>compare(a.line,b.line)||byProduct(a.r,b.r))){
     if(!lines.has(item.line))lines.set(item.line,[]);
     lines.get(item.line).push(item);
   }
   return lines;
 }
 
-async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none'){
+async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none',palette,order){
   if(rows.some(r=>r.ID_EMPRESA!==company.ID_EMPRESA))throw new Error('Empresa inválida');
-  const lines=reportLines(rows,grouping), show=key=>columns.includes(key);
+  const lines=reportLines(rows,grouping,order), show=key=>columns.includes(key);
   if(!lines.size)throw Object.assign(new Error('La grilla no tiene productos para exportar.'),{status:400});
   const index=show('image')?await loadImageIndex(company.IMAGE_DIRECTORY):new Map();
-  const cache=new Map(),navy='#162f48',blue='#14669a';
+  const cache=new Map(),{navy,blue,modules,singles,header,body,rule,highlight,markedInk}=require('./pdf-palettes').pdfPalette(palette);
   const {default:PDFDocument}=await import('pdfkit');
   const doc=new PDFDocument({size:'A4',margin:0,autoFirstPage:false,info:{Title:name}});
   const chunks=[];
@@ -115,7 +116,7 @@ async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none')
         if(line)band(groupFields[grouping][1]+' · '+line+(i?' · continuación':''),'');
       }
       const marked=single&&r.ACTIONED_SINGLE;
-      if(marked)doc.rect(20,y,555,height-2).fill('#fff0cd');
+      if(marked)doc.rect(20,y,555,height-2).fill(highlight);
       if(show('image')){
         const image=await photo(r);
         if(image)doc.image(image,22,y+9,{width:78,height:56});
@@ -126,7 +127,7 @@ async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none')
       const season=[r.COD_ANIO,r.COD_TEM,r.MODC,r.COLORC].join('');
       const title=[show('model')&&r.DMODC,show('color')&&r.DCOLORC,show('brand')&&r.MARCA].filter(Boolean);
       const badge=single?'SUELTOS':'MÓDULOS';
-      const accent=marked?'#914400':single?'#08705c':'#164d91';
+      const accent=marked?markedInk:single?singles:modules;
       doc.roundedRect(x,y+3,65,15,3).fill(accent);
       text(badge,x,y+6.5,65,9,true,'center','#ffffff');
       text(title.join('   ·   '),x+72,y+6,565-x-72,11,true);
@@ -146,8 +147,8 @@ async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none')
         for(let j=0;j<breakdown.length;j+=7){
           const cells=breakdown.slice(j,j+7),top=y+44+24*(j/7);
           const width=34+cells.length*23;
-          doc.rect(x,top,width,11).fill('#dfedf8');
-          doc.rect(x,top+11,width,11).fill('#f1f6fa');
+          doc.rect(x,top,width,11).fill(header);
+          doc.rect(x,top+11,width,11).fill(body);
           text('Talle',x+4,top+2,29,7,true,'left',blue);
           text('Pares',x+4,top+13,29,7,true);
           cells.forEach(([size,count],i)=>{
@@ -175,7 +176,7 @@ async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none')
         text(value,right,y+50,width-2,8,true,'right');
       }
       y+=height;
-      doc.moveTo(20,y-2).lineTo(575,y-2).lineWidth(.6).stroke('#afc3d1');
+      doc.moveTo(20,y-2).lineTo(575,y-2).lineWidth(.6).stroke(rule);
       subtotal+=item.amount; pairs+=item.pairs; visible&&=stockVisible;
     }
     if(line&&visible&&show('wholesale'))band('TOTAL '+line,'$ '+money.format(subtotal),blue);

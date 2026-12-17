@@ -148,6 +148,21 @@
             <h4 class="excel-options-title">1. Columnas visibles</h4><p>Marcá los datos que querés mostrar en el Excel.</p>
             <div id="excelColumns" class="excel-columns"></div><section class="excel-stock-options" aria-labelledby="excelStockTitle"><h4 id="excelStockTitle">2. Mostrar stock por solapa</h4><p>Marcado: incluye el stock y limita el pedido a la disponibilidad. Sin marcar: no exporta cantidades de stock y permite pedidos enteros mayores o iguales a cero. La solapa se sigue exportando.</p><div id="excelStockSheets" class="excel-columns"></div><p class="excel-stock-example">Ejemplo: para mostrar stock solo en SUELTOS, dejá marcada únicamente esa opción.</p></section><section class="excel-stock-options"><h4>3. Formato de SUELTOS</h4><label>Cómo organizar los productos<select id="singlesExcelFormat"><option value="grouped">Agrupado por modelo y color — talles en horizontal</option><option value="list">En lista — una fila por producto y talle</option></select></label><p>Se guarda para esta grilla. RESUMEN y PEDIDO funcionan con ambos formatos.</p></section><p class="excel-options-save">Al terminar, presioná <strong>Guardar cambios</strong> para aplicar esta configuración a la grilla.</p>
           </details>
+          <section class="excel-stock-options">
+            <h4>Orden de productos en PDF y Excel</h4>
+            <p>Elegí hasta tres campos por prioridad. Sin selección se ordena por modelo, color y curva. El orden se aplica dentro de cada grupo del PDF y cada solapa del Excel.</p>
+            <div id="stockOrderControls" class="grid-controls"></div>
+            <p>Los talles agrupados se muestran siempre de menor a mayor.</p>
+            <label>Colores del PDF
+              <select id="pdfPalette">
+                <option value="classic">Clásico · azul y verde</option>
+                <option value="mono">ATOMIK · negro y blanco</option>
+                <option value="wine">Bordó y gris</option>
+                <option value="forest">Verde y grafito</option>
+              </select>
+            </label>
+            <p>Guardá la grilla para aplicar los colores a las descargas y a los PDF programados. Las fotos conservan sus colores.</p>
+          </section>
           <div class="grid-controls">
             <button id="updateGrid" class="primary" type="button" disabled>Guardar cambios</button>
             <button id="createGrid" class="secondary" type="button">Guardar como nueva</button>
@@ -167,7 +182,7 @@
             <label>Agrupar PDF por<select id="pdfGrouping"><option value="none">Sin agrupar</option><option value="line">Línea</option><option value="group">Grupo</option><option value="subgroup">Subgrupo</option><option value="license">Licencia</option></select></label>
             <button id="saveSchedule" type="button" class="secondary">Guardar programación</button>
           </div>
-          <p>El PDF ordena por modelo y color. Cada grupo empieza en una página nueva. Grupo y subgrupo requieren esos datos en el TXT de stock. El Excel conserva sus solapas.</p>
+          <p>El PDF respeta el orden guardado en la grilla. Cada grupo empieza en una página nueva. Grupo y subgrupo requieren esos datos en el TXT de stock. El Excel conserva sus solapas.</p>
           <p id="scheduleHelp">Indicá la carpeta de destino. El PDF y el Excel se guardan con fecha y hora de Argentina. Cada generación conserva los archivos anteriores.</p>
           <section class="excel-stock-options"><h4>Enviar por correo después de generar</h4>
           <label><input id="gridEmailEnabled" type="checkbox"> Enviar automáticamente los archivos elegidos</label>

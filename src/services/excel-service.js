@@ -141,7 +141,7 @@ function configureSummary(sheet) {
   sheet.getCell('H9').font = { bold: true };
 }
 
-async function buildWorkbook(company, rows = null, excelColumns, stockTabs) {
+async function buildWorkbook(company, rows = null, excelColumns, stockTabs, stockOrder) {
   if (!Number.isInteger(company?.ID_EMPRESA)) throw new Error('Empresa invalida');
   const data = rows || (await require('./stock-rules').queryStock(company, {})).data;
   if (data.some(row => row.ID_EMPRESA !== company.ID_EMPRESA)) throw new Error('El Excel contiene datos de otra empresa');
@@ -150,7 +150,9 @@ async function buildWorkbook(company, rows = null, excelColumns, stockTabs) {
   workbook.created = new Date();
   workbook.calcProperties.fullCalcOnLoad = true;
   const tabs=require('../../public/js/stock-tabs').split(data,stockTabs);
+  const byProduct=require('./stock-order').stockOrder(stockOrder);
   for(const [i,tab] of tabs.entries()){
+    tab.rows.sort(byProduct);
     const {type,name,rows}=tab;
     const single=type==='SUELTOS';
     if(single&&!excelColumns?.includes('singlesList')){
@@ -264,7 +266,7 @@ function fillStockSummary(sheet,tabs,custom){
   }
 }
 
-async function replaceSharedExcel(company, rows = null, excelColumns, stockTabs, exclusive=false) {
+async function replaceSharedExcel(company, rows = null, excelColumns, stockTabs, exclusive=false, stockOrder) {
   requireFiles(company);
   const outputDirectory = path.win32.dirname(company.EXCEL_PATH);
   await fs.mkdir(outputDirectory, { recursive: true });
@@ -272,7 +274,7 @@ async function replaceSharedExcel(company, rows = null, excelColumns, stockTabs,
   const suffix = crypto.randomUUID();
   const temp = path.join(outputDirectory, `.~atomik-${suffix}.xlsx`);
   const backup = `${target}.bak`;
-  const workbook = await buildWorkbook(company, rows, excelColumns, stockTabs);
+  const workbook = await buildWorkbook(company, rows, excelColumns, stockTabs, stockOrder);
   if(exclusive){
     try{
       await workbook.xlsx.writeFile(temp);
