@@ -47,6 +47,12 @@ function localClock(now) {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
 }
 
+function rescheduleDate(grid,schedule,now=new Date()){
+  const clock=localClock(now);
+  return schedule.enabled && schedule.time!==grid.EXPORT_TIME && schedule.time>clock.time
+    ? clock.date : null;
+}
+
 async function runScheduledExports(now = new Date()) {
   const clock = localClock(now), pool = await getPool();
   const due = await pool.request().input('date', sql.Date, clock.date).input('time', sql.Char(5), clock.time)
@@ -70,10 +76,12 @@ async function runScheduledExports(now = new Date()) {
           const { data } = await queryStock(company, grid.rules);
           await generate(company,grid,data);
         } catch (failure) { error = String(failure.message).slice(0, 2000); }
-        await pool.request().input('id', sql.Int, grid.ID_GRID).input('error', sql.NVarChar(2000), error)
+        const finished=await pool.request().input('id', sql.Int, grid.ID_GRID).input('fileAt',sql.DateTimeOffset,error?null:grid.EXPORT_FILE_AT).input('error', sql.NVarChar(2000), error)
           .query(`UPDATE dbo.STOCK_GRIDS SET EXPORT_STATUS=CASE WHEN @error IS NULL THEN 'SUCCESS' ELSE 'ERROR' END,
-            EXPORT_ERROR=@error,EXPORT_FINISHED_AT=SYSDATETIMEOFFSET() WHERE ID_GRID=@id`);
+            EXPORT_FILE_AT=@fileAt,EXPORT_ERROR=@error,EXPORT_FINISHED_AT=SYSDATETIMEOFFSET()
+            OUTPUT INSERTED.EXPORT_FINISHED_AT WHERE ID_GRID=@id`);
         if(!error && grid.EMAIL_ENABLED){
+          grid.EXPORT_FINISHED_AT=finished.recordset[0].EXPORT_FINISHED_AT;
           let mailError=null;
           try{await require('./grid-email').sendGridEmail(company,grid,await require('./smtp-settings').settings(company.ID_EMPRESA));}
           catch(failure){mailError=String(failure.message).slice(0,1000);}
@@ -94,4 +102,4 @@ function startGridScheduler() {
   cron.schedule('* * * * *', run, { timezone: TIMEZONE, noOverlap: true });
   run();
 }
-module.exports = { validateSchedule, refreshExportPath, localClock, runScheduledExports, startGridScheduler };
+module.exports = { validateSchedule, refreshExportPath, localClock, rescheduleDate, runScheduledExports, startGridScheduler };

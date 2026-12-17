@@ -19,7 +19,7 @@ async function runGridAction(companyId,gridId,version,action,req){
     const {data}=await require('./stock-rules').queryStock(company,grid.rules);
     await require('./grid-files').generate(company,grid,data);
    }catch(e){error=String(e.message).slice(0,2000);}
-   await request().input('error',sql.NVarChar(2000),error).query(`UPDATE dbo.STOCK_GRIDS SET EXPORT_STATUS=CASE WHEN @error IS NULL THEN 'SUCCESS' ELSE 'ERROR' END,EXPORT_ERROR=@error,EXPORT_FINISHED_AT=SYSDATETIMEOFFSET() WHERE ID_GRID=@id AND ID_EMPRESA=@company`);
+   await request().input('fileAt',sql.DateTimeOffset,error?null:grid.EXPORT_FILE_AT).input('error',sql.NVarChar(2000),error).query(`UPDATE dbo.STOCK_GRIDS SET EXPORT_STATUS=CASE WHEN @error IS NULL THEN 'SUCCESS' ELSE 'ERROR' END,EXPORT_FILE_AT=@fileAt,EXPORT_ERROR=@error,EXPORT_FINISHED_AT=SYSDATETIMEOFFSET() WHERE ID_GRID=@id AND ID_EMPRESA=@company`);
    return {grid:await getGrid(companyId,gridId),ok:!error,message:error?'No se pudo generar: '+error:'Exportación guardada en la carpeta de destino. No se envió correo.'};
   }
   if(grid.EXPORT_STATUS!=='SUCCESS')throw Object.assign(new Error('Generá la grilla correctamente antes de enviar el correo.'),{status:400});

@@ -35,3 +35,13 @@ test('permite carpetas compartidas y genera un archivo propio por grilla',()=>{
  assert.equal(validateSchedule({enabled:true,time:'08:00',path:'C:\\Grillas\\anterior.xlsx'},grid).path,'C:\\Grillas\\anterior.xlsx');
  for(const path of ['relativa','C:relativa',''])assert.throws(()=>validateSchedule({enabled:true,time:'08:00',path},grid));
 });
+test('WAKE permite reprogramar para más tarde sin repetir al guardar la misma hora',()=>{
+  const {rescheduleDate}=require('../src/services/grid-scheduler');
+  const now=new Date('2026-12-17T16:16:54Z');
+  const grid={EXPORT_TIME:'13:00'};
+  const schedule={enabled:true,time:'13:17'};
+  assert.equal(rescheduleDate(grid,schedule,now),'2026-12-17');
+  assert.equal(rescheduleDate({EXPORT_TIME:'13:17'},schedule,now),null);
+  assert.equal(rescheduleDate(grid,{...schedule,enabled:false},now),null);
+  assert.equal(rescheduleDate(grid,schedule,new Date('2026-12-17T16:18:00Z')),null);
+});

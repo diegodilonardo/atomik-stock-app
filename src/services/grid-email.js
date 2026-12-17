@@ -21,7 +21,7 @@ function validateContent(body){
 }
 function attachments(grid){
  return require('./grid-files').files(grid).map(file=>({
-  filename:path.win32.basename(file),path:file,
+  filename:grid.EXPORT_FILE_AT&&/\.xlsx$/i.test(file)?path.win32.basename(file):require('./grid-files').attachmentName(file,grid.EXPORT_FILE_AT||grid.EXPORT_FINISHED_AT),path:file,
   contentType:file.endsWith('.pdf')?'application/pdf':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
  }));
 }

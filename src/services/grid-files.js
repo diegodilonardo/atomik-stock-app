@@ -12,21 +12,31 @@ function options(format='excel',grouping='none'){
     throw invalid('Formato o agrupamiento inválido.');
   return {format,grouping};
 }
+function attachmentName(file,finishedAt){
+ const {name,ext,base}=path.win32.parse(file);
+ if(!finishedAt)return base;
+ const stamp=new Intl.DateTimeFormat('sv-SE',{
+  timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit',
+  hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
+ }).format(new Date(finishedAt)).replaceAll(':','-');
+ return name+' - '+stamp+ext;
+}
 function files(grid){
   const {format}=options(grid.EXPORT_FORMAT,grid.PDF_GROUPING);
   const target=grid.EXPORT_PATH;
   if(!target||format!=='excel'&&!/\.xlsx$/i.test(target))throw invalid('Falta una ruta de exportación válida.');
   return [
-    ...(format==='pdf'?[]:[target]),
+    ...(format==='pdf'?[]:[grid.EXPORT_FILE_AT?path.join(path.dirname(target),attachmentName(target,grid.EXPORT_FILE_AT)):target]),
     ...(format==='excel'?[]:[target.replace(/\.xlsx$/i,'.pdf')])
   ];
 }
-async function generate(company,grid,data){
+async function generate(company,grid,data,now=new Date()){
+  grid.EXPORT_FILE_AT=now;
   const targets=files(grid);
   const columns=grid.rules.excelColumns;
   for(const target of targets){
     if(/\.xlsx$/i.test(target)){
-      await require('./excel-service').replaceSharedExcel({...company,EXCEL_PATH:target},data,columns,grid.rules.stockTabs);
+      await require('./excel-service').replaceSharedExcel({...company,EXCEL_PATH:target},data,columns,grid.rules.stockTabs,true);
       continue;
     }
     const buffer=await require('./stock-pdf').buildStockPdf(company,data,grid.NAME,columns,grid.PDF_GROUPING);
@@ -38,4 +48,4 @@ async function generate(company,grid,data){
     }finally{await fs.rm(temp,{force:true});}
   }
 }
-module.exports={groups,options,files,generate};
+module.exports={groups,options,files,generate,attachmentName};

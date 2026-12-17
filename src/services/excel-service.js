@@ -264,7 +264,7 @@ function fillStockSummary(sheet,tabs,custom){
   }
 }
 
-async function replaceSharedExcel(company, rows = null, excelColumns, stockTabs) {
+async function replaceSharedExcel(company, rows = null, excelColumns, stockTabs, exclusive=false) {
   requireFiles(company);
   const outputDirectory = path.win32.dirname(company.EXCEL_PATH);
   await fs.mkdir(outputDirectory, { recursive: true });
@@ -273,6 +273,13 @@ async function replaceSharedExcel(company, rows = null, excelColumns, stockTabs)
   const temp = path.join(outputDirectory, `.~atomik-${suffix}.xlsx`);
   const backup = `${target}.bak`;
   const workbook = await buildWorkbook(company, rows, excelColumns, stockTabs);
+  if(exclusive){
+    try{
+      await workbook.xlsx.writeFile(temp);
+      await fs.copyFile(temp,target,fs.constants.COPYFILE_EXCL);
+      return target;
+    }finally{await fs.rm(temp,{force:true});}
+  }
   await workbook.xlsx.writeFile(temp);
   let hadTarget = false;
   try {
