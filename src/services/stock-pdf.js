@@ -1,6 +1,14 @@
 
 const path = require('node:path');
 const sharp = require('sharp');
+async function normalizePdfPhoto(source){
+  // Tres píxeles por punto, con dos puntos de margen en cada lado.
+  return sharp(source).rotate().flatten({background:'white'})
+    .trim({background:'white',threshold:8,lineArt:true})
+    .resize(222,156,{fit:'contain',position:'centre',background:'white'})
+    .extend({top:6,bottom:6,left:6,right:6,background:'white'})
+    .jpeg({quality:85}).toBuffer();
+}
 const { loadImageIndex, findImage } = require('./product-images');
 const { compareSizes } = require('./single-stock');
 function moduleSizes(row){
@@ -80,8 +88,7 @@ async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none')
     const file=findImage(r,index,company);
     if(!file)return null;
     if(!cache.has(file)){
-      cache.set(file,sharp(path.join(company.IMAGE_DIRECTORY,file)).rotate().resize(210,135,{fit:'inside'})
-        .flatten({background:'white'}).jpeg({quality:82}).toBuffer()
+      cache.set(file,normalizePdfPhoto(path.join(company.IMAGE_DIRECTORY,file))
         .then(jpg=>doc.openImage(jpg)).catch(()=>null));
     }
     return cache.get(file);
@@ -109,7 +116,7 @@ async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none')
       }
       if(show('image')){
         const image=await photo(r);
-        if(image)doc.image(image,22,y+6,{fit:[78,56],align:'center',valign:'center'});
+        if(image)doc.image(image,22,y+9,{width:78,height:56});
         else text('Sin foto',22,y+26,78,8,false,'center');
       }
       const x=show('image')?108:24;
@@ -179,4 +186,4 @@ async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none')
   doc.end();
   return done;
 }
-module.exports={reportLines,buildStockPdf,moduleSizes};
+module.exports={reportLines,buildStockPdf,moduleSizes,normalizePdfPhoto};

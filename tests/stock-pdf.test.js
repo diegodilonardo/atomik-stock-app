@@ -61,3 +61,17 @@ test('detalle del módulo ordena talles y conserva los pares de cada uno',()=>{
   assert.deepEqual(moduleSizes({T40:2,T35:1,T36:1,T37:3,T38:3,T39:2,T41:0,TALLC:'FG'}),
     [['35',1],['36',1],['37',3],['38',3],['39',2],['40',2]]);
 });
+test('fotos del PDF mantienen tamaño y proporción con distintos márgenes',async()=>{
+  const sharp=require('sharp');
+  const {normalizePdfPhoto}=require('../src/services/stock-pdf');
+  for(const margin of [10,100]){
+    const input=await sharp({create:{width:200,height:100,channels:3,background:'black'}})
+      .extend({top:margin,bottom:margin,left:margin,right:margin,background:'white'}).png().toBuffer();
+    const image=sharp(await normalizePdfPhoto(input));
+    const {width,height}=await image.metadata();
+    assert.deepEqual([width,height],[234,168]);
+    const pixels=await image.greyscale().raw().toBuffer();
+    assert.equal([...pixels.subarray(84*width,85*width)].filter(v=>v<128).length,222);
+    assert.equal([...pixels].filter((v,i)=>i%width===117&&v<128).length,111);
+  }
+});
