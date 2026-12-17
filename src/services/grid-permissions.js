@@ -41,7 +41,7 @@ function present(grid,req){
   const view=require('./grid-service').scopedGrid(grid,req.company);
   if(!view)return null;
   const {ID_GRID,NAME,VERSION,rules}=view;
-  return {ID_GRID,NAME,VERSION,rules,canManage:manage};
+  return {ID_GRID,NAME,VERSION,rules,PDF_GROUPING:view.PDF_GROUPING,canManage:manage};
 }
 async function verifySchedule(pool,grid){
   if(!grid.SCHEDULE_OWNER)return;

@@ -108,18 +108,21 @@ for (const method of ['post', 'put']) router[method](method === 'post' ? '/' : '
   try {
     await withCompanyLock(req.user.companyId, async () => {
     const body = validateBody(req.body);
+    const grouping = req.body.grouping === undefined ? null
+      : require('../services/grid-files').options('pdf',req.body.grouping).grouping;
     limitRules(req.company,body.rules);
     body.rules = await validatePriceList(req.user.companyId, body.rules,req.company);
     if (method === 'put') checkGrid(req,await getGrid(req.user.companyId, req.params.id));
     if (method === 'put' && (!Number.isInteger(req.body.version) || req.body.version < 1)) throw invalid('Version de grilla invalida');
     const pool = await getPool();
     const request = pool.request().input('company', sql.Int, req.user.companyId).input('user', sql.Int, req.user.id)
+      .input('grouping',sql.VarChar(10),grouping)
       .input('name', sql.NVarChar(150), body.name).input('rules', sql.NVarChar(sql.MAX), JSON.stringify(body.rules));
     let result;
-    if (method === 'post') result = await request.query(`INSERT dbo.STOCK_GRIDS(ID_EMPRESA,NAME,RULES_JSON,CREATED_BY,UPDATED_BY)
-      OUTPUT INSERTED.* VALUES(@company,@name,@rules,@user,@user)`);
+    if (method === 'post') result = await request.query(`INSERT dbo.STOCK_GRIDS(ID_EMPRESA,NAME,RULES_JSON,PDF_GROUPING,CREATED_BY,UPDATED_BY)
+      OUTPUT INSERTED.* VALUES(@company,@name,@rules,COALESCE(@grouping,'none'),@user,@user)`);
     else result = await request.input('id', sql.Int, Number(req.params.id)).input('version', sql.Int, req.body.version)
-      .query(`UPDATE dbo.STOCK_GRIDS SET NAME=@name,RULES_JSON=@rules,EXPORT_STATUS=NULL,UPDATED_BY=@user,UPDATED_AT=SYSDATETIME(),VERSION=VERSION+1
+      .query(`UPDATE dbo.STOCK_GRIDS SET NAME=@name,RULES_JSON=@rules,PDF_GROUPING=COALESCE(@grouping,PDF_GROUPING),EXPORT_STATUS=NULL,UPDATED_BY=@user,UPDATED_AT=SYSDATETIME(),VERSION=VERSION+1
         OUTPUT INSERTED.* WHERE ID_EMPRESA=@company AND ID_GRID=@id AND ACTIVE=1 AND VERSION=@version`);
     if (!result.recordset[0]) return res.status(409).json({ error: 'La grilla cambio. Volve a abrirla antes de guardar.' });
     res.status(method === 'post' ? 201 : 200).json(present(serializeGrid(result.recordset[0]),req));

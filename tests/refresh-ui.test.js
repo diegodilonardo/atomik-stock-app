@@ -175,3 +175,20 @@ test('actualización delegada respeta marcas y no consulta el historial administ
   vm.runInContext('state.user.gridActions=[]',h.context);
   assert.equal(vm.runInContext("canGrid('refreshStock')",h.context),false);
 });
+
+test('guardar una grilla incluye la agrupación PDF elegida sin guardar la programación',async()=>{
+  const h=harness();
+  const requests=[];
+  h.context.api=async(url,options)=>{
+    const body=JSON.parse(options.body);
+    requests.push([options.method,body.grouping]);
+    return {ID_GRID:1,VERSION:2,NAME:body.name,PDF_GROUPING:body.grouping};
+  };
+  h.element('#manualGroup').value='line';
+  h.element('#gridName').value='Calzado';
+  vm.runInContext('currentRules=()=>({}); renderSchedule=()=>{}; loadGrids=async()=>{}; toast=()=>{};',h.context);
+  await vm.runInContext('saveGrid(false)',h.context);
+  h.element('#manualGroup').value='license';
+  await vm.runInContext('saveGrid(true)',h.context);
+  assert.deepEqual(requests,[['POST','line'],['PUT','license']]);
+});

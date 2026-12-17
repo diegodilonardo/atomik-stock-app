@@ -1142,7 +1142,7 @@ function renderGridState() {
 
   $('#archiveGrid').disabled = !manageable;
 
-  $('#manualGroupLabel').classList.toggle('hidden', !selectedGrid);
+  $('#manualGroupLabel').classList.toggle('hidden', !selectedGrid && !canGrid('create'));
   $('#pdfGrouping').disabled=!canGrid('schedule')||$('#exportFormat').value==='excel';
   $('#downloadGridPdf').classList.toggle('hidden', !selectedGrid);
   $('#downloadGrid').classList.toggle('hidden', !selectedGrid);
@@ -1157,13 +1157,20 @@ function renderGridState() {
 
   $('#downloadGrid').href = `/api/export/download?gridId=${selectedGrid.ID_GRID}${viewCompanyId ? '&viewCompanyId=' + encodeURIComponent(viewCompanyId) : ''}`;
 
-  $('#manualGroup').value=selectedGrid?.PDF_GROUPING||'none';
+
   updatePdfLink();
 
-  const changed = normalizedRulesKey(currentRules()) !== normalizedRulesKey(selectedGrid.rules)
+  const groupingChanged=$('#manualGroup').value!==(selectedGrid.PDF_GROUPING||'none');
+  const changed = groupingChanged || normalizedRulesKey(currentRules()) !== normalizedRulesKey(selectedGrid.rules)
 
     || (canGrid('edit') && $('#gridName').value.trim() !== selectedGrid.NAME);
 
+  if(groupingChanged){
+    const help=manageable&&canGrid('edit')?'Usá «Guardar cambios» para aplicar la agrupación a la grilla y a los PDF programados.'
+      :manageable&&canGrid('schedule')?'Usá «Guardar programación» para conservar la agrupación.':'La selección se aplica solo a esta descarga.';
+    $('#gridStatus').textContent='Agrupación del PDF modificada. '+help;
+    return;
+  }
   $('#gridStatus').textContent = changed
 
     ? `Vista modificada de «${selectedGrid.NAME}». La grilla guardada conserva sus reglas hasta guardar los cambios.`
@@ -1191,6 +1198,7 @@ async function loadGrids() {
 
 
 function applyGridRules(rules) {
+  $('#manualGroup').value=$('#pdfGrouping').value=selectedGrid?.PDF_GROUPING||'none';
   setStockOrder(rules.stockOrder);
   $('#pdfPalette').value = rules.pdfPalette || 'classic';
   stockTabs=StockTabs.normalize(rules.stockTabs);
@@ -1255,6 +1263,7 @@ $('#savedGrid').addEventListener('change', async () => {
     if (selectionVersion !== gridSelectionVersion) return;
 
     selectedGrid = grid;
+    $('#manualGroup').value=grid?.PDF_GROUPING||'none';
     $('#manualGridStatus').textContent='';
 
     renderSchedule();
@@ -1287,7 +1296,7 @@ async function saveGrid(update) {
 
     selectedGrid = await api(update ? `/api/grids/${selectedGrid.ID_GRID}` : '/api/grids', {
 
-      method: update ? 'PUT' : 'POST', body: JSON.stringify({ name, rules: currentRules(), version: selectedGrid?.VERSION })
+      method: update ? 'PUT' : 'POST', body: JSON.stringify({ name, grouping:$('#manualGroup').value, rules: currentRules(), version: selectedGrid?.VERSION })
 
     });
 
@@ -1317,7 +1326,7 @@ $('#archiveGrid').addEventListener('click', async () => {
 
     await api(`/api/grids/${selectedGrid.ID_GRID}`, { method: 'DELETE', body: JSON.stringify({ version: selectedGrid.VERSION }) });
 
-    selectedGrid = null; stockTabs=[]; renderStockTabs(); excludedCodes.clear(); refreshExclusions(); renderSchedule(); $('#gridName').value = ''; await loadGrids(); toast('Grilla anulada.');
+    selectedGrid = null; $('#manualGroup').value='none'; stockTabs=[]; renderStockTabs(); excludedCodes.clear(); refreshExclusions(); renderSchedule(); $('#gridName').value = ''; await loadGrids(); toast('Grilla anulada.');
 
   } catch (error) { toast(error.message, true); }
 
@@ -1327,7 +1336,14 @@ let manualGridBusy=false;
 function updatePdfLink(){
   $('#downloadGridPdf').href=$('#downloadGrid').href+'&format=pdf&grouping='+$('#manualGroup').value;
 }
-$('#manualGroup').addEventListener('change',updatePdfLink);
+$('#manualGroup').addEventListener('change',()=>{
+  $('#pdfGrouping').value=$('#manualGroup').value;
+  renderGridState();
+});
+$('#pdfGrouping').addEventListener('change',()=>{
+  $('#manualGroup').value=$('#pdfGrouping').value;
+  renderGridState();
+});
 function syncEmailFormat(choice){
   const format=$('#exportFormat').value;
   const field=$('#gridEmailFormat');
@@ -1342,7 +1358,7 @@ $('#exportFormat').addEventListener('change',()=>{
 function renderSchedule() {
   $('#exportFormat').value=selectedGrid?.EXPORT_FORMAT||'excel';
   syncEmailFormat(selectedGrid?.EMAIL_FORMAT);
-  $('#pdfGrouping').value=selectedGrid?.PDF_GROUPING||'none';
+  $('#pdfGrouping').value=$('#manualGroup').value||'none';
   $('#pdfGrouping').disabled=!canGrid('schedule')||$('#exportFormat').value==='excel';
   $('#scheduleSummary').textContent = !selectedGrid ? 'Sin grilla seleccionada'
     : selectedGrid.EXPORT_ENABLED ? `Activa · Todos los días a las ${selectedGrid.EXPORT_TIME} · Hora de Argentina` : 'Desactivada';
@@ -1486,7 +1502,7 @@ $('#saveSchedule').addEventListener('click', async () => {
 
     }) });
 
-    if (selectedGrid?.ID_GRID === gridId) { selectedGrid = updated; renderSchedule(); renderGridState(); }
+    if (selectedGrid?.ID_GRID === gridId) { selectedGrid = updated; $('#manualGroup').value=updated.PDF_GROUPING||'none'; renderSchedule(); renderGridState(); }
 
     toast('Programación guardada.');
 

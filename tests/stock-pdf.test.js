@@ -104,3 +104,10 @@ test('el PDF respeta la paleta guardada y mantiene el estilo anterior por defect
   }
   for(const hex of Object.values(pdfPalette('mono')))assert.equal(new Set(hex.slice(1).match(/../g)).size,1);
 });
+
+test('PDF ATOMIK combina módulos y sueltos normales y accionados',async()=>{
+  const rows=[900,900,950,950].map((NIVEL,i)=>({...row,NIVEL,DMODC:'Modelo '+i,
+    ACTIONED_SINGLE:i===1,WEB_CLASSIFICATION:i===3?'ACCIONADO':'MODULOS'}));
+  const file=await buildStockPdf(company,rows,'ATOMIK',['model'],'line','mono');
+  assert.equal(file.subarray(0,4).toString(),'%PDF');
+});
