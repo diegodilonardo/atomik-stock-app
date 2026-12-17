@@ -1126,6 +1126,7 @@ $('#savedGrid').addEventListener('change', async () => {
     if (selectionVersion !== gridSelectionVersion) return;
 
     selectedGrid = grid;
+    $('#manualGridStatus').textContent='';
 
     renderSchedule();
 
@@ -1239,21 +1240,58 @@ function renderSchedule() {
 }
 
 
+async function requestGridAction(grid,action){
+  const url='/api/grids/'+grid.ID_GRID;
+  try{
+    return await api(url+'/'+action,{
+      method:'POST',timeoutMs:action==='generate'?15*60*1000:3*60*1000,
+      body:JSON.stringify({version:grid.VERSION})
+    });
+  }catch(error){
+    if(!['TimeoutError','AbortError','TypeError','SyntaxError'].includes(error.name))throw error;
+    if(action==='email')throw new Error('Se interrumpió la comunicación con el servidor.');
+    // Only read status after a lost response. Never repeat the POST.
+    const deadline=Date.now()+15*60*1000;
+    while(selectedGrid?.ID_GRID===grid.ID_GRID && Date.now()<deadline){
+      const latest=await api(url).catch(()=>null);
+      if(!latest||latest.VERSION!==grid.VERSION)break;
+      if(latest.EXPORT_STATUS!=='RUNNING'){
+        if(!latest.EXPORT_FINISHED_AT||latest.EXPORT_FINISHED_AT===grid.EXPORT_FINISHED_AT)break;
+        if(latest.EXPORT_STATUS==='SUCCESS')return {grid:latest,ok:true,message:'Exportación guardada en la carpeta de destino. No se envió correo.'};
+        if(latest.EXPORT_STATUS==='ERROR')return {grid:latest,ok:false,message:'No se pudo generar: '+latest.EXPORT_ERROR};
+        break;
+      }
+      await new Promise(resolve=>setTimeout(resolve,5000));
+    }
+    throw new Error('No se pudo confirmar la generación. Volvé a seleccionar la grilla y revisá la última exportación antes de reintentar.');
+  }
+}
+
 for(const [button,action] of [['generateGridNow','generate'],['emailGridNow','email']]){
  $(`#${button}`).addEventListener('click',async()=>{
   if(manualGridBusy||!selectedGrid)return;
   const grid=selectedGrid;
   if(action==='email'&&!confirm('¿Enviar los últimos archivos generados de «'+grid.NAME+'» a '+grid.EMAIL_RECIPIENTS+'? Si ya se envió, recibirán otra copia.'))return;
   manualGridBusy=true;$('#generateGridNow').disabled=true;$('#emailGridNow').disabled=true;$('#saveSchedule').disabled=true;
-  $('#manualGridStatus').textContent=action==='generate'?'Generando archivos en el servidor… Mantené esta página abierta.':'Enviando correo… Esperá la confirmación antes de volver a enviarlo.';
+  $('#downloadGridEmail').disabled=true;
+  const started=Date.now();
+  const progress=()=>{
+    if(selectedGrid?.ID_GRID!==grid.ID_GRID)return;
+    const seconds=Math.floor((Date.now()-started)/1000);
+    const elapsed=Math.floor(seconds/60)+' min '+String(seconds%60).padStart(2,'0')+' s';
+    $('#manualGridStatus').textContent=(action==='generate'?'Generando archivos en el servidor':'Enviando correo')+' · '+elapsed+'. Mantené esta página abierta.';
+  };
+  progress();
+  const timer=setInterval(progress,1000);
   try{
-   const result=await api('/api/grids/'+grid.ID_GRID+'/'+action,{method:'POST',body:JSON.stringify({version:grid.VERSION})});
+   const result=await requestGridAction(grid,action);
    if(selectedGrid?.ID_GRID===grid.ID_GRID){selectedGrid=result.grid;renderSchedule();$('#manualGridStatus').textContent=result.message;}
    toast(result.message,!result.ok);
   }catch(error){
    const message=action==='email'?'No se pudo confirmar el envío. Revisá su estado y recepción antes de reintentar. '+error.message:error.message;
-   $('#manualGridStatus').textContent=message;toast(message,true);
-  }finally{manualGridBusy=false;$('#saveSchedule').disabled=false;renderSchedule();}
+   if(selectedGrid?.ID_GRID===grid.ID_GRID)$('#manualGridStatus').textContent=message;
+   toast(message,true);
+  }finally{clearInterval(timer);manualGridBusy=false;$('#saveSchedule').disabled=false;renderSchedule();}
  });
 }
 
