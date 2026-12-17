@@ -30,6 +30,7 @@ pickers.level.setOptions(['950', '900']);
 
 let selectedGrid = null;
 const excludedCodes=new Set();
+let stockTabs=[];
 function canExclude(){
   return canGrid('create') || (selectedGrid && selectedGrid.canManage!==false && canGrid('edit'));
 }
@@ -268,13 +269,13 @@ function rowHtml(row) {
 
   if (row.GROUPED_SINGLE) return singleRowHtml(row);
 
-  const adminCell = state.user.role === 'ADMIN' ? `<td><input class="row-check" type="checkbox" value="${escapeHtml(row.COD_ALFA)}"${selectedProducts.has(row.COD_ALFA) ? ' checked' : ''}></td>` : '';
+  const adminCell = state.user.role === 'ADMIN' ? `<td><input class="row-check" data-kind="${escapeHtml(row.CLASSIFICATION)}" type="checkbox" value="${escapeHtml(row.COD_ALFA)}"${selectedProducts.has(row.COD_ALFA) ? ' checked' : ''}></td>` : '';
 
   const possibleActioned = row.CLASSIFICATION !== 'ACCIONADO' && (row.POSSIBLE_ACTIONED === true || row.POSSIBLE_ACTIONED === 1);
 
   const alert = possibleActioned ? '<span class="actioned-warning" title="El precio mayorista por par es menor que el precio base por par">Posible accionado</span>' : '';
 
-  return `<tr${possibleActioned ? ' class="possible-actioned"' : ''}>${adminCell}${productPhoto(row)}<td><span class="tag">${escapeHtml(row.CLASSIFICATION)}</span>${alert}</td><td>${escapeHtml(row.COD_ANIO || '—')}</td><td>${escapeHtml(row.DMODC)}</td><td>${escapeHtml(row.DCOLORC)}</td>
+  return `<tr${possibleActioned ? ' class="possible-actioned"' : ''}>${adminCell}${productPhoto(row)}<td><span class="tag">${escapeHtml(row.CLASSIFICATION)}</span>${alert}${tabPicker(row.CLASSIFICATION,[row.COD_ALFA])}</td><td>${escapeHtml(row.COD_ANIO || '—')}</td><td>${escapeHtml(row.DMODC)}</td><td>${escapeHtml(row.DCOLORC)}</td>
 
     <td>${escapeHtml(row.NIVEL === 950 ? row.DTALLC : row.TALLC)}</td><td>${escapeHtml(row.SEXO)}</td><td>${escapeHtml(row.EDAD)}</td><td>${escapeHtml(row.DISCIPLINA)}</td>
 
@@ -288,11 +289,11 @@ function singleRowHtml(row) {
 
   const sizes = `<table class="size-stock" aria-label="Talles y stock"><thead><tr>${row.SIZES.map(size => `<th scope="col">${escapeHtml(size.label)}</th>`).join('')}</tr></thead><tbody><tr>${row.SIZES.map(size => `<td>${integer(size.stock)}</td>`).join('')}</tr></tbody></table>`;
 
-  const details = `<details><summary>Ver por talle</summary>${row.SIZES.map(size => size.items.map(item => `<div class="size-detail"><strong>${escapeHtml(size.label)}</strong> · ${escapeHtml(item.code)} ${excludeButton([item.code],'Excluir código')} · Depósito ${escapeHtml(item.depot)} · Stock ${integer(item.stock)}<br>Base: ${item.base == null ? '—' : money(item.base)} · Mayorista: ${item.wholesale == null ? '—' : money(item.wholesale)} · Público: ${item.public == null ? '—' : money(item.public)}</div>`).join('')).join('')}</details>`;
+  const details = `<details><summary>Ver por talle</summary>${row.SIZES.map(size => size.items.map(item => `<div class="size-detail"><strong>${escapeHtml(size.label)}</strong> · ${escapeHtml(item.code)} ${tabPicker("SUELTOS",[item.code])} ${excludeButton([item.code],'Excluir código')} · Depósito ${escapeHtml(item.depot)} · Stock ${integer(item.stock)}<br>Base: ${item.base == null ? '—' : money(item.base)} · Mayorista: ${item.wholesale == null ? '—' : money(item.wholesale)} · Público: ${item.public == null ? '—' : money(item.public)}</div>`).join('')).join('')}</details>`;
 
   const price = value => value == null ? 'Ver por talle' : money(value);
 
-  return `<tr${row.POSSIBLE_ACTIONED ? ' class="possible-actioned"' : ''}>${state.user.role === 'ADMIN' ? '<td></td>' : ''}${productPhoto(row)}<td><span class="tag">SUELTOS</span>${row.POSSIBLE_ACTIONED ? '<span class="actioned-warning">Posible accionado</span>' : ''}</td><td>${escapeHtml(row.COD_ANIO || '—')}</td><td>${escapeHtml(row.DMODC)}</td><td>${escapeHtml(row.DCOLORC)}</td><td>${sizes}</td><td>${escapeHtml(row.SEXO)}</td><td>${escapeHtml(row.EDAD)}</td><td>${escapeHtml(row.DISCIPLINA)}</td><td>${details}${excludeButton(row.SIZES.flatMap(size=>size.items.map(i=>i.code)),'Excluir fila')}</td><td class="number">${integer(row.STOCK)}</td><td class="number">${price(row.PRICE_BASE)}</td><td class="number">${price(row.PRICE_WHOLESALE)}</td><td class="number">${price(row.PRICE_PUBLIC)}</td></tr>`;
+  return `<tr${row.POSSIBLE_ACTIONED ? ' class="possible-actioned"' : ''}>${state.user.role === 'ADMIN' ? '<td></td>' : ''}${productPhoto(row)}<td><span class="tag">SUELTOS</span>${tabPicker("SUELTOS",row.SIZES.flatMap(size=>size.items.map(i=>i.code)))}${row.POSSIBLE_ACTIONED ? '<span class="actioned-warning">Posible accionado</span>' : ''}</td><td>${escapeHtml(row.COD_ANIO || '—')}</td><td>${escapeHtml(row.DMODC)}</td><td>${escapeHtml(row.DCOLORC)}</td><td>${sizes}</td><td>${escapeHtml(row.SEXO)}</td><td>${escapeHtml(row.EDAD)}</td><td>${escapeHtml(row.DISCIPLINA)}</td><td>${details}${excludeButton(row.SIZES.flatMap(size=>size.items.map(i=>i.code)),'Excluir fila')}</td><td class="number">${integer(row.STOCK)}</td><td class="number">${price(row.PRICE_BASE)}</td><td class="number">${price(row.PRICE_WHOLESALE)}</td><td class="number">${price(row.PRICE_PUBLIC)}</td></tr>`;
 
 }
 
@@ -567,7 +568,7 @@ async function loadFilters() {
 
 function currentRules() {
 
-  return { excludedCodes:[...excludedCodes], excelColumns: selectedExcelColumns, brand: pickers.brand.values, priceList: $('#priceListFilter').value, license: pickers.license.values, rubro: pickers.rubro.values, year: pickers.year.values, season: pickers.season.values,
+  return { stockTabs, excludedCodes:[...excludedCodes], excelColumns: selectedExcelColumns, brand: pickers.brand.values, priceList: $('#priceListFilter').value, license: pickers.license.values, rubro: pickers.rubro.values, year: pickers.year.values, season: pickers.season.values,
 
     actioned: $('#actionedFilter').value, level: pickers.level.values, type: state.type, search: $('#searchInput').value.trim(), positiveStock: $('#positiveStock').checked };
 
@@ -593,7 +594,9 @@ let stockRequestVersion = 0;
 
 function updateSelection() {
 
-  const boxes = $$('.row-check');
+  const boxes = $('.row-check');
+  if(!selectedProducts.size)selectionTypes.clear();
+  for(const box of boxes)if(selectedProducts.has(box.value))selectionTypes.set(box.value,box.dataset.kind);
 
   boxes.forEach(box => { box.checked = selectedProducts.has(box.value); });
 
@@ -624,9 +627,11 @@ async function loadStock() {
 
   $('#downloadView').href = '/api/export/download?' + params;
   renderExclusions();
+  renderStockTabs();
   for(const id of ['downloadView','downloadSimple'])$('#'+id).dataset.exclusions=exclusionRequest().body||'';
   $('#downloadSimple').href = '/api/export/simple?' + params;
 
+  syncTabDownload();
   params.set('page', state.page); params.set('pageSize', state.pageSize);
 
   params.set('groupSizes', '1');
@@ -963,7 +968,7 @@ $('#companyForm').addEventListener('submit', async event => {
 
 function normalizedRulesKey(rules) {
 
-  return JSON.stringify({ excludedCodes:[...(rules.excludedCodes||[])].sort(), excelColumns: [...(rules.excelColumns || defaultExcelColumns)].sort(), brand: [...(rules.brand || [])].sort(), priceList: rules.priceList || '', license: [...(rules.license || [])].sort(), rubro: [...rules.rubro].sort(), year: [...rules.year].sort(),
+  return JSON.stringify({ stockTabs:rules.stockTabs||[], excludedCodes:[...(rules.excludedCodes||[])].sort(), excelColumns: [...(rules.excelColumns || defaultExcelColumns)].sort(), brand: [...(rules.brand || [])].sort(), priceList: rules.priceList || '', license: [...(rules.license || [])].sort(), rubro: [...rules.rubro].sort(), year: [...rules.year].sort(),
 
     season: [...rules.season].sort(), level: [...rules.level].sort(), type: rules.type, search: rules.search, positiveStock: rules.positiveStock, actioned: rules.actioned || '' });
 
@@ -987,6 +992,7 @@ function renderGridState() {
   const rules = selectedGrid?.rules;
   const parts = [];
   if (rules) {
+    if(rules.stockTabs?.length)parts.push('Solapas: '+rules.stockTabs.map(t=>t.name).join(', '));
     if(rules.excludedCodes?.length)parts.push("Códigos excluidos: "+rules.excludedCodes.length);
     for (const [key, label] of [['brand','Marca'],['license','Licencia'],['rubro','Rubro'],['year','Año'],['season','Temporada'],['level','Tipo producto']]) {
       if (rules[key]?.length) parts.push(label + ': ' + rules[key].map(value => key === 'level' ? ({'950':'Módulo','900':'Suelto'}[value] || value) : value).join(', '));
@@ -1058,6 +1064,8 @@ async function loadGrids() {
 
 
 function applyGridRules(rules) {
+  stockTabs=StockTabs.normalize(rules.stockTabs);
+  renderStockTabs();
   excludedCodes.clear();
   for(const code of rules.excludedCodes||[])excludedCodes.add(code);
 
@@ -1179,7 +1187,7 @@ $('#archiveGrid').addEventListener('click', async () => {
 
     await api(`/api/grids/${selectedGrid.ID_GRID}`, { method: 'DELETE', body: JSON.stringify({ version: selectedGrid.VERSION }) });
 
-    selectedGrid = null; excludedCodes.clear(); refreshExclusions(); renderSchedule(); $('#gridName').value = ''; await loadGrids(); toast('Grilla anulada.');
+    selectedGrid = null; stockTabs=[]; renderStockTabs(); excludedCodes.clear(); refreshExclusions(); renderSchedule(); $('#gridName').value = ''; await loadGrids(); toast('Grilla anulada.');
 
   } catch (error) { toast(error.message, true); }
 
@@ -1315,4 +1323,93 @@ setInterval(async()=>{
   finally{automaticStockRefresh=false;}
 },600000);
 
+const selectionTypes=new Map();
+function syncTabDownload(){
+  $('#downloadView').dataset.exclusions=stockTabs.length||excludedCodes.size
+    ?JSON.stringify({stockTabs,excludedCodes:[...excludedCodes]}):'';
+}
+function tabPicker(type,codes){
+  if(!canExclude())return '';
+  return `<div class="stock-tab-slot" data-type="${escapeHtml(type)}" data-codes="${escapeHtml(JSON.stringify(codes))}">${tabOptions(type,codes)}</div>`;
+}
+function tabOptions(type,codes){
+  if(!stockTabs.some(t=>t.type===type))return '';
+  const unique=[...new Set(codes)];
+  const current=new Set(unique.map(code=>stockTabs.findIndex(t=>t.type===type&&t.codes.includes(code))));
+  const options=stockTabs.map((tab,i)=>tab.type===type?
+    `<option value="${i}" ${current.size===1&&current.has(i)?'selected':''}>${escapeHtml(tab.name)}</option>`:'').join('');
+  return `<select class="stock-tab-select" aria-label="Solapa del Excel" data-codes="${escapeHtml(JSON.stringify(unique))}">
+    ${current.size>1?'<option disabled selected>Varias solapas</option>':''}
+    <option value="-1">Habitual · ${escapeHtml(type)}</option>${options}</select>`;
+}
+function refreshTabControls(){
+  renderStockTabs();
+  renderGridState();
+  syncTabDownload();
+  for(const slot of $$('.stock-tab-slot')){
+    slot.innerHTML=tabOptions(slot.dataset.type,JSON.parse(slot.dataset.codes));
+  }
+}
+function assignTab(codes,index){
+  const moved=new Set(codes);
+  for(const tab of stockTabs)tab.codes=tab.codes.filter(code=>!moved.has(code));
+  if(index>=0)stockTabs[index].codes.push(...moved);
+  refreshTabControls();
+}
+$('#stockRows').addEventListener('change',event=>{
+  const field=event.target;
+  if(canExclude()&&field.matches('.stock-tab-select'))assignTab(JSON.parse(field.dataset.codes),Number(field.value));
+});
+$('#bulkTab').addEventListener('change',event=>{
+  const index=Number(event.target.value);
+  event.target.value='';
+  if(!selectedProducts.size)return toast('Marcá los productos que querés asignar.',true);
+  if(index>=0&&[...selectedProducts].some(code=>selectionTypes.get(code)!==stockTabs[index].type))
+    return toast('Seleccioná solo productos del tipo de la solapa.',true);
+  assignTab(selectedProducts,index);
+  selectedProducts.clear();
+  updateSelection();
+});
+function changeTabs(next){
+  try{stockTabs=StockTabs.normalize(next);}
+  catch(error){toast(error.message,true);return false;}
+  refreshTabControls();
+  return true;
+}
+$('#addStockTab').addEventListener('click',()=>{
+  if(changeTabs([...stockTabs,{name:$('#tabName').value,type:$('#tabType').value,codes:[]}]))$('#tabName').value='';
+});
+function renderStockTabs(){
+  $('#stockTabPanel').classList.toggle('hidden',!canExclude());
+  $('#stockTabCount').textContent=stockTabs.length?'· '+stockTabs.length+' personalizadas':'';
+  const list=$('#stockTabList'),bulk=$('#bulkTab');
+  list.replaceChildren();
+  bulk.replaceChildren(new Option('Asignar a solapa…',''),new Option('Volver a habitual','-1'));
+  bulk.classList.toggle('hidden',!canExclude()||!stockTabs.length);
+  stockTabs.forEach((tab,i)=>{
+    bulk.add(new Option(tab.name+' · '+tab.type,String(i)));
+    const row=document.createElement('div'),title=document.createElement('strong');
+    title.textContent=tab.name+' · '+tab.type+' · '+tab.codes.length+' códigos';
+    row.append(title);
+    function action(label,handler,disabled=false){
+      const button=document.createElement('button');
+      button.type='button';button.className='secondary';button.textContent=label;
+      button.disabled=disabled;button.onclick=handler;row.append(button);
+    }
+    action('Renombrar',()=>{
+      const name=prompt('Nombre de la solapa',tab.name);
+      if(name!==null)changeTabs(stockTabs.map(t=>t===tab?{...t,name}:t));
+    });
+    for(const [label,step] of [['↑',-1],['↓',1]])action(label,()=>{
+      const next=[...stockTabs];
+      [next[i],next[i+step]]=[next[i+step],next[i]];
+      changeTabs(next);
+    },!stockTabs[i+step]);
+    action('Eliminar',()=>{
+      if(!tab.codes.length||confirm('¿Eliminar «'+tab.name+'» y devolver sus productos a la solapa habitual?'))
+        changeTabs(stockTabs.filter(t=>t!==tab));
+    });
+    list.append(row);
+  });
+}
 loadSession();

@@ -61,17 +61,20 @@ router.post('/:id/email-draft',permit('draft'),async(req,res,next)=>{
 });
 async function scopeSharedExclusions(grids,req){
   if(!req.company.allowedBrands)return;
-  const shared=grids.filter(g=>g.canManage===false && g.rules.excludedCodes?.length);
+  const shared=grids.filter(g=>g.canManage===false && (g.rules.excludedCodes?.length||g.rules.stockTabs?.length));
   if(!shared.length)return;
   const {bindAccess,brandCondition}=require('../services/brand-access');
   const pool=await getPool();
   const result=await bindAccess(pool.request(),req.company)
     .input('company',sql.Int,req.user.companyId)
-    .input('codes',sql.NVarChar(sql.MAX),JSON.stringify([...new Set(shared.flatMap(g=>g.rules.excludedCodes))]))
+    .input('codes',sql.NVarChar(sql.MAX),JSON.stringify([...new Set(shared.flatMap(g=>[...(g.rules.excludedCodes||[]),...(g.rules.stockTabs||[]).flatMap(t=>t.codes)]))]))
     .query(`SELECT DISTINCT COD_ALFA FROM dbo.STOCK_CURRENT WHERE ID_EMPRESA=@company AND ${brandCondition()}
       AND COD_ALFA IN (SELECT value FROM OPENJSON(@codes))`);
   const visible=new Set(result.recordset.map(row=>row.COD_ALFA));
-  for(const g of shared)g.rules.excludedCodes=g.rules.excludedCodes.filter(code=>visible.has(code));
+  for(const g of shared){
+    if(g.rules.excludedCodes)g.rules.excludedCodes=g.rules.excludedCodes.filter(code=>visible.has(code));
+    for(const tab of g.rules.stockTabs||[])tab.codes=tab.codes.filter(code=>visible.has(code));
+  }
 }
 router.get('/', async (req, res, next) => {
   try {

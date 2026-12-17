@@ -118,10 +118,8 @@ function configureSummary(sheet) {
   }
   const summary = [
     ['LÍNEA','SKU ','CANTIDAD DE MODULOS ','PARES','IMPORTE'],
-    ['MODULOS','=COUNTIF(MODULOS!M:M,">0")','=SUM(MODULOS!M:M)','=SUM(MODULOS!O:O)','=SUM(MODULOS!R:R)'],
-    ['ACCIONADO','=COUNTIF(ACCIONADO!M:M,">0")','=SUM(ACCIONADO!M:M)','=SUM(ACCIONADO!O:O)','=SUM(ACCIONADO!R:R)'],
-    ['SUELTOS','=COUNTIF(SUELTOS!M:M,">0")','NO APLICA','=SUM(SUELTOS!O:O)','=SUM(SUELTOS!R:R)'],
-    ['TOTAL ','=SUM(D6:D8)','=SUM(E6:E8)','=SUM(F6:F8)','=SUM(G6:G8)']
+    // Placeholder rows acquire the reference styles before fillStockSummary.
+    ...Array.from({length:4},()=>Array(5).fill(null))
   ];
   summary.forEach((values, index) => {
     const row = 5 + index;
@@ -143,7 +141,7 @@ function configureSummary(sheet) {
   sheet.getCell('H9').font = { bold: true };
 }
 
-async function buildWorkbook(company, rows = null, excelColumns) {
+async function buildWorkbook(company, rows = null, excelColumns, stockTabs) {
   if (!Number.isInteger(company?.ID_EMPRESA)) throw new Error('Empresa invalida');
   const data = rows || (await require('./stock-rules').queryStock(company, {})).data;
   if (data.some(row => row.ID_EMPRESA !== company.ID_EMPRESA)) throw new Error('El Excel contiene datos de otra empresa');
@@ -151,45 +149,49 @@ async function buildWorkbook(company, rows = null, excelColumns) {
   workbook.creator = `Gestion Stock - ${company.NOMBRE}`;
   workbook.created = new Date();
   workbook.calcProperties.fullCalcOnLoad = true;
-  const modules = data.filter((row) => row.NIVEL === 950 && row.WEB_CLASSIFICATION !== 'ACCIONADO');
-  const actioned = data.filter((row) => row.NIVEL === 950 && row.WEB_CLASSIFICATION === 'ACCIONADO');
-  const singles = data.filter((row) => row.NIVEL === 900 && Number(row.STOCK) > 0);
-  if (modules.length) configureSheet(workbook.addWorksheet('MODULOS'), `GRILLA ${company.NOMBRE} MODULOS - STOCK`, 'MODULOS', modules, true, false, company.PUBLIC_PRICE_FACTOR);
-  if (actioned.length) configureSheet(workbook.addWorksheet('ACCIONADO'), `GRILLA ${company.NOMBRE} ACCIONADO - STOCK`, 'FUERA_DE_LINEA', actioned, true, false, company.PUBLIC_PRICE_FACTOR);
-  let horizontal={refs:[],photos:[]};
-  if(singles.length && excelColumns?.includes('singlesList')){
-    const sheet=workbook.addWorksheet('SUELTOS');sheet.singlesList=true;
-    const list=singles.map(row=>({...row,PARES:1}));
-    configureSheet(sheet, `GRILLA ${company.NOMBRE} SUELTOS - STOCK`, 'SUELTOS_LISTA', list, false, false, company.PUBLIC_PRICE_FACTOR);
-    horizontal={photos:list,refs:list.map((row,i)=>({code:row.CODIGO,alfa:row.COD_ALFA,address:'M'+(i+3),price:row.PRICE_WHOLESALE??Number(row.PRECIO||0)}))};
-  }else if(singles.length)horizontal=require('./singles-excel').configureSingles(workbook,singles,company);
+  const tabs=require('../../public/js/stock-tabs').split(data,stockTabs);
+  for(const [i,tab] of tabs.entries()){
+    const {type,name,rows}=tab;
+    const single=type==='SUELTOS';
+    if(single&&!excelColumns?.includes('singlesList')){
+      Object.assign(tab,require('./singles-excel').configureSingles(workbook,rows,company,name));
+    }else{
+      const sheet=workbook.addWorksheet(name);
+      sheet.stockType=type;
+      sheet.singlesList=single;
+      const table=name===type?{MODULOS:'MODULOS',ACCIONADO:'FUERA_DE_LINEA',SUELTOS:'SUELTOS_LISTA'}[type]:'StockTab_'+i;
+      tab.photos=single?rows.map(row=>({...row,PARES:1})):rows;
+      configureSheet(sheet,'GRILLA '+company.NOMBRE+' '+name+' - STOCK',table,tab.photos,!single,false,company.PUBLIC_PRICE_FACTOR);
+      if(single)tab.refs=rows.map((row,j)=>({code:row.CODIGO,alfa:row.COD_ALFA,address:'M'+(j+3),price:row.PRICE_WHOLESALE??Number(row.PRECIO||0)}));
+    }
+    tab.ref="'"+name.replaceAll("'","''")+"'!";
+  }
   configureSummary(workbook.addWorksheet('RESUMEN'));
   const order = workbook.addWorksheet('PEDIDO');
   order.addRow(['CODIGO', 'COD_ALFA', 'CANTIDAD']);
   const consolidated = workbook.addWorksheet('CONSOLIDADO', { state: 'hidden' });
   let targetRow = 1;
-  for (const [name, products] of [['MODULOS', modules], ['ACCIONADO', actioned]]) {
-    for (let i = 0; i < products.length; i++, targetRow++) {
-      for (const [col, sourceCol] of [[1, 'K'], [2, 'L'], [3, 'M']]) {
-        consolidated.getCell(targetRow, col).value = {
-          formula: `IF('${name}'!M${i + 3}>0,'${name}'!${sourceCol}${i + 3},0)`, result: 0
-        };
+  for(const tab of tabs){
+    tab.first=targetRow;
+    if(tab.refs){
+      for(const ref of tab.refs){
+        consolidated.getCell(targetRow,1).value=ref.code;
+        consolidated.getCell(targetRow,2).value=ref.alfa;
+        consolidated.getCell(targetRow,3).value={formula:tab.ref+ref.address,result:0};
+        consolidated.getCell(targetRow,4).value={formula:'C'+targetRow+'*'+ref.price,result:0};
+        targetRow++;
+      }
+    }else{
+      for(let i=3;i<tab.rows.length+3;i++,targetRow++){
+        for(const [col,source] of [[1,'K'],[2,'L'],[3,'M']]){
+          consolidated.getCell(targetRow,col).value={formula:'IF('+tab.ref+'M'+i+'>0,'+tab.ref+source+i+',0)',result:0};
+        }
       }
     }
+    tab.last=targetRow-1;
   }
-  const singlesStart = targetRow;
-  for (const ref of horizontal.refs) {
-    consolidated.getCell(targetRow, 1).value = ref.code;
-    consolidated.getCell(targetRow, 2).value = ref.alfa;
-    consolidated.getCell(targetRow, 3).value = { formula: "'SUELTOS'!" + ref.address, result: 0 };
-    consolidated.getCell(targetRow, 4).value = { formula: 'C' + targetRow + '*' + ref.price, result: 0 };
-    targetRow++;
-  }
-  const lastOrderRow = Math.max(1, targetRow - 1);
-  const summary = workbook.getWorksheet('RESUMEN');
-  for (const [address, expression] of [['D8', 'COUNTIF(CONSOLIDADO!C' + singlesStart + ':C' + Math.max(singlesStart, targetRow - 1) + ',">0")'], ['F8', 'SUM(CONSOLIDADO!C' + singlesStart + ':C' + Math.max(singlesStart, targetRow - 1) + ')'], ['G8', 'SUM(CONSOLIDADO!D' + singlesStart + ':D' + Math.max(singlesStart, targetRow - 1) + ')']]) {
-    summary.getCell(address).value = { formula: horizontal.refs.length ? expression : '0', result: 0 };
-  }
+  const lastOrderRow=Math.max(1,targetRow-1);
+  const summary=workbook.getWorksheet('RESUMEN');
   // Use ordinary formulas: a FILTER spill is not reliably preserved by all
   // Excel versions/readers. Rank requested items and look up each complete row.
   for (let row = 1; row < targetRow; row++) {
@@ -204,27 +206,52 @@ async function buildWorkbook(company, rows = null, excelColumns) {
     };
   }
   applyOriginalFormat(workbook);
-  for (const [name, rowNumber] of [['MODULOS', 6], ['ACCIONADO', 7], ['SUELTOS', 8]]) {
-    if (workbook.getWorksheet(name)) continue;
-    // Keep the original summary coordinates and total ranges, without dangling
-    // sheet references. Hide the unused category and contribute zero to totals.
-    for (const column of ['C', 'D', 'E', 'F', 'G']) {
-      summary.getCell(`${column}${rowNumber}`).value = column === 'C' ? null : 0;
+  fillStockSummary(summary,tabs,Boolean(stockTabs?.length));
+  order.getColumn(4).hidden=true;
+  const pictures=!excelColumns||excelColumns.includes('image');
+  const index=pictures?await loadImageIndex(company.IMAGE_DIRECTORY):new Map();
+  const imageCache=new Map();
+  for(const tab of tabs){
+    const sheet=workbook.getWorksheet(tab.name);
+    if(pictures)await embedProductImages(workbook,sheet,tab.photos,company.IMAGE_DIRECTORY,index,imageCache,company);
+    require('./excel-columns').applyColumns(workbook,excelColumns,{[tab.type]:tab.photos},sheet);
+    // ExcelJS does not escape apostrophes in print-area defined names.
+    if(tab.name.includes("'")){
+      delete sheet.pageSetup.printArea;
+      delete sheet.pageSetup.printTitlesRow;
+      delete sheet.pageSetup.printTitlesColumn;
     }
-    summary.getRow(rowNumber).hidden = true;
   }
-  workbook.getWorksheet('PEDIDO').getColumn(4).hidden = true;
-  const index = excelColumns && !excelColumns.includes('image') ? new Map() : await loadImageIndex(company.IMAGE_DIRECTORY);
-  const imageCache = new Map();
-  for (const [sheet, rows] of [['MODULOS', modules], ['ACCIONADO', actioned], ['SUELTOS', horizontal.photos]]) {
-    if (!workbook.getWorksheet(sheet) || (excelColumns && !excelColumns.includes('image'))) continue;
-    await embedProductImages(workbook, workbook.getWorksheet(sheet), rows, company.IMAGE_DIRECTORY, index, imageCache, company);
-  }
-  require('./excel-columns').applyColumns(workbook, excelColumns, { MODULOS: modules, ACCIONADO: actioned, SUELTOS: horizontal.photos });
   return workbook;
 }
 
-async function replaceSharedExcel(company, rows = null, excelColumns) {
+function fillStockSummary(sheet,tabs,custom){
+  const list=custom?tabs:['MODULOS','ACCIONADO','SUELTOS'].map(type=>tabs.find(t=>t.type===type));
+  const styles=[6,9].map(row=>[3,4,5,6,7,8].map(col=>structuredClone(sheet.getCell(row,col).style)));
+  if(custom)sheet.getColumn(3).width=34;
+  for(let i=0;i<Math.max(4,list.length+1);i++){
+    const n=i+6,tab=list[i],total=i===list.length;
+    const row=sheet.getRow(n);
+    row.hidden=!total&&!tab;
+    let values=[null,0,0,0,0,null];
+    const formula=expression=>({formula:expression,result:0});
+    if(total){
+      values=['TOTAL ',...['D','E','F','G'].map(c=>i?formula('SUM('+c+'6:'+c+(n-1)+')'):0),'+ IVA'];
+    }else if(tab){
+      const range=c=>'CONSOLIDADO!'+c+tab.first+':'+c+tab.last;
+      const qty=tab.refs?range('C'):tab.ref+'M:M';
+      values=[tab.name,formula('COUNTIF('+qty+',">0")'),tab.refs?'NO APLICA':formula('SUM('+qty+')'),
+        formula('SUM('+(tab.refs?qty:tab.ref+'O:O')+')'),formula('SUM('+(tab.refs?range('D'):tab.ref+'R:R')+')'),null];
+    }
+    values.forEach((value,j)=>{
+      const cell=row.getCell(j+3);
+      cell.style=structuredClone(styles[Number(total)][j]);
+      cell.value=value;
+    });
+  }
+}
+
+async function replaceSharedExcel(company, rows = null, excelColumns, stockTabs) {
   requireFiles(company);
   const outputDirectory = path.win32.dirname(company.EXCEL_PATH);
   await fs.mkdir(outputDirectory, { recursive: true });
@@ -232,7 +259,7 @@ async function replaceSharedExcel(company, rows = null, excelColumns) {
   const suffix = crypto.randomUUID();
   const temp = path.join(outputDirectory, `.~atomik-${suffix}.xlsx`);
   const backup = `${target}.bak`;
-  const workbook = await buildWorkbook(company, rows, excelColumns);
+  const workbook = await buildWorkbook(company, rows, excelColumns, stockTabs);
   await workbook.xlsx.writeFile(temp);
   let hadTarget = false;
   try {

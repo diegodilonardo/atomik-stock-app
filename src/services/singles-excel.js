@@ -1,8 +1,9 @@
 const profile = require('./excel-format.json');
 const { compareSizes } = require('./single-stock');
 
-function configureSingles(workbook, products, company) {
-  const sheet = workbook.addWorksheet('SUELTOS');
+function configureSingles(workbook, products, company, name='SUELTOS') {
+  const sheet = workbook.addWorksheet(name);
+  sheet.stockType='SUELTOS';
   sheet.properties.tabColor = { argb: 'FF000000' };
   const gray = profile.sheets.MODULOS.rows[2].styles[2].fill;
   for (let c = 1; c <= 16384; c++) sheet.getColumn(c).style = { fill: structuredClone(gray) };
@@ -105,7 +106,7 @@ function configureSingles(workbook, products, company) {
     sheet.mergeCells(subtotal.row, subtotalColumn, subtotal.end, subtotalColumn);
   }
   sheet.mergeCells(1, 2, 1, maxCol);
-  const title = sheet.getCell('B1'); title.value = `GRILLA ${company.NOMBRE} SUELTOS - STOCK`;
+  const title = sheet.getCell('B1'); title.value = `GRILLA ${company.NOMBRE} ${name} - STOCK`;
   title.style = structuredClone(profile.sheets.SUELTOS.rows[0].styles[1]);
   sheet.getRow(1).height = 30;
   const headers = ['IMAGEN', 'AÑO', 'MODELO', 'COLOR', 'SEXO', 'EDAD', 'DISCIPLINA', 'PRECIO MAYORISTA', 'PRECIO PÚBLICO', 'DETALLE'];

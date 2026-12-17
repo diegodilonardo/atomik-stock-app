@@ -4,15 +4,16 @@ function normalizeColumns(value) {
   if (!Array.isArray(value) || value.some(key => !KEYS.includes(key))) throw Object.assign(new Error('Columnas de Excel invalidas'), {status:400});
   return [...new Set(value)];
 }
-function applyColumns(book, selection, products) {
+function applyColumns(book, selection, products, target) {
   if (selection === undefined) return;
   const selected = new Set(normalizeColumns(selection));
   const maps = { MODULOS: {image:2,year:3,model:4,color:5,curve:6,pairs:7,sex:8,age:9,discipline:10,wholesale:16,public:17},
     ACCIONADO: {image:2,year:3,model:4,color:5,curve:6,pairs:7,sex:8,age:9,discipline:10,wholesale:16,public:17},
     SUELTOS: {image:2,year:3,model:4,color:5,sex:6,age:7,discipline:8,wholesale:9,public:10} };
-  if(book.getWorksheet('SUELTOS')?.singlesList)maps.SUELTOS={...maps.MODULOS};
+  if((target || book.getWorksheet('SUELTOS'))?.singlesList)maps.SUELTOS={...maps.MODULOS};
   for (const [name,map] of Object.entries(maps)) {
-    const sheet=book.getWorksheet(name);
+    if(target && target.stockType!==name)continue;
+    const sheet=target||book.getWorksheet(name);
     if (!sheet) continue;
     const stockKey={MODULOS:'hideStockModules',ACCIONADO:'hideStockActioned',SUELTOS:'hideStockSingles'}[name];
     if(name==='SUELTOS'&&!sheet.singlesList){for(const row of products.SUELTOS)sheet.getRow(row.EXCEL_IMAGE_ROW+1).hidden=selected.has(stockKey);}

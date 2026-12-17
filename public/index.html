@@ -93,11 +93,23 @@
           <div class="bulk admin-only">
             <span id="selectionCount" aria-live="polite">0 producto(s) seleccionado(s)</span>
             <button id="clearSelection" class="secondary" disabled>Limpiar selección</button>
+            <select id="bulkTab" aria-label="Asignar seleccionados a solapa" class="hidden"></select>
             <button id="excludeSelected" class="secondary" disabled>Excluir de la grilla</button>
             <button id="toModulesButton" class="secondary">Pasar a módulos</button>
             <button id="toActionedButton" class="secondary">Pasar a accionado</button>
           </div>
         </div>
+        <details id="stockTabPanel" class="grid-section hidden">
+          <summary>Solapas del Excel <span id="stockTabCount"></span></summary>
+          <p>Creá una solapa y elegila debajo del tipo de producto en la tabla. Para mover un talle individual, abrí «Ver por talle». Los códigos sin asignar quedan en su solapa habitual.</p>
+          <div class="grid-controls">
+            <label>Nombre<input id="tabName" maxlength="31" placeholder="Ej. Lanzamientos"></label>
+            <label>Tipo de producto<select id="tabType"><option value="MODULOS">Módulos</option><option value="ACCIONADO">Accionado</option><option value="SUELTOS">Sueltos</option></select></label>
+            <button id="addStockTab" class="secondary" type="button">Crear solapa</button>
+          </div>
+          <div id="stockTabList"></div>
+          <p>Las solapas vacías se omiten. Guardá la grilla para conservar el orden y las asignaciones por código alfa.</p>
+        </details>
         <details id="excludedPanel" class="grid-section hidden">
           <summary>Productos excluidos de esta grilla (<span id="excludedCount">0</span>)</summary>
           <p>Se excluye cada código alfa en todos los depósitos. Tocá un código para reincorporarlo. Guardá la grilla para conservar la vista en las descargas y los envíos.</p>
@@ -251,6 +263,8 @@
     </section>
   </div>
   <script src="/js/smtp-settings.js" defer></script>
+  <script src="/js/fashion-tabs.js" defer></script>
+  <script src="/js/stock-tabs.js" defer></script>
   <script src="/js/app.js" defer></script>
   <script src="/js/navbar.js" defer></script>
   <script src="/js/stock-scroll.js" defer></script>

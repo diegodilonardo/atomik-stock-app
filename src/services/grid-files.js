@@ -26,7 +26,7 @@ async function generate(company,grid,data){
   const columns=grid.rules.excelColumns;
   for(const target of targets){
     if(/\.xlsx$/i.test(target)){
-      await require('./excel-service').replaceSharedExcel({...company,EXCEL_PATH:target},data,columns);
+      await require('./excel-service').replaceSharedExcel({...company,EXCEL_PATH:target},data,columns,grid.rules.stockTabs);
       continue;
     }
     const buffer=await require('./stock-pdf').buildStockPdf(company,data,grid.NAME,columns,grid.PDF_GROUPING);

@@ -5,9 +5,10 @@ function invalid(message) { return Object.assign(new Error(message), { status: 4
 
 function normalizeRules(input = {}, strict = false) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw invalid('Reglas invalidas');
-  const allowed = ['excludedCodes', 'excelColumns', 'brand', 'priceList', 'license', 'rubro', 'year', 'season', 'level', 'type', 'search', 'positiveStock', 'actioned'];
+  const allowed = ['stockTabs','excludedCodes', 'excelColumns', 'brand', 'priceList', 'license', 'rubro', 'year', 'season', 'level', 'type', 'search', 'positiveStock', 'actioned'];
   if (strict && Object.keys(input).some(key => !allowed.includes(key))) throw invalid('La grilla contiene una regla no admitida');
   const result = {};
+  if(input.stockTabs!==undefined)result.stockTabs=require('../../public/js/stock-tabs').normalize(input.stockTabs);
   if(input.excludedCodes!==undefined){
     const codes=input.excludedCodes;
     if(!Array.isArray(codes)||codes.some(code=>typeof code!=='string'||!code.trim()||code.length>30))
