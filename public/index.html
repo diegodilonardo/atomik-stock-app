@@ -103,10 +103,10 @@
         </div>
         <details id="stockTabPanel" class="grid-section hidden">
           <summary>Solapas del Excel <span id="stockTabCount"></span></summary>
-          <p>MÓDULOS y SUELTOS son las solapas fijas. Los módulos accionados quedan en MÓDULOS hasta que los muevas. Creá una solapa y elegila debajo del tipo de producto en la tabla. Para mover un talle individual, abrí «Ver por talle». En Excel y PDF, el fondo ámbar identifica sueltos con un módulo accionado de la misma marca, modelo y color.</p>
+          <p>MÓDULOS y SUELTOS son las solapas fijas. Para mover módulos regulares o accionados, marcalos y elegí «Asignar a solapa…». Podés crear una solapa en ese momento. Si filtraste por Accionados solo para seleccionarlos, volvé a Todos antes de guardar la grilla. Creá una solapa y elegila debajo del tipo de producto en la tabla. Para mover un talle individual, abrí «Ver por talle». En Excel y PDF, el fondo resaltado identifica sueltos con un módulo accionado de la misma marca, modelo y color.</p>
           <div class="grid-controls">
             <label>Nombre<input id="tabName" maxlength="31" placeholder="Ej. Lanzamientos"></label>
-            <label>Tipo de producto<select id="tabType"><option value="MODULOS">Módulos</option><option value="SUELTOS">Sueltos</option></select></label>
+            <label>Tipo de producto<select id="tabType"><option value="MODULOS">Módulos (regulares y accionados)</option><option value="SUELTOS">Sueltos</option></select></label>
             <button id="addStockTab" class="secondary" type="button">Crear solapa</button>
           </div>
           <div id="stockTabList"></div>

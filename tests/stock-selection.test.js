@@ -35,3 +35,25 @@ test('actualiza la selección sin casillas y con una o varias filas',()=>{
   assert.equal(controls['#markActioned'].disabled,true);
   assert.equal(controls['#removeActioned'].disabled,false);
 });
+
+test('asigna accionados a una solapa nueva o existente sin cambiar su clasificación',()=>{
+  let move;
+  const context=vm.createContext({
+    $:()=>({addEventListener:(event,fn)=>{move=fn;}}),
+    StockTabs:require('../public/js/stock-tabs'),stockTabs:[],
+    selectedProducts:new Set(['A','B']),selectionTypes:new Map([['A','ACCIONADO'],['B','ACCIONADO']]),
+    canExclude:()=>true,prompt:(_,name)=>name,toast(){},updateSelection(){},refreshTabControls(){}
+  });
+  vm.runInContext(source.slice(source.indexOf('function assignTab('),source.indexOf("$('#addStockTab').addEventListener")),context);
+  move({target:{value:'new'}});
+  assert.equal(context.stockTabs[0].name,'ACCIONADO');
+  assert.equal(context.stockTabs[0].type,'MODULOS');
+  assert.equal(context.stockTabs[0].codes.join(','),'A,B');
+  context.selectedProducts.add('A');
+  move({target:{value:'-1'}});
+  assert.equal(context.stockTabs[0].codes.join(','),'B');
+  context.selectedProducts.add('A');
+  move({target:{value:'0'}});
+  assert.equal(context.stockTabs[0].codes.join(','),'B,A');
+  assert.equal(context.selectionTypes.get('A'),'ACCIONADO');
+});

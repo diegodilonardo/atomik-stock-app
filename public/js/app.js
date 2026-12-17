@@ -731,6 +731,7 @@ function updateSelection() {
   $('#selectionCount').textContent = `${selectedProducts.size} producto(s) seleccionado(s)`;
 
   $('#excludeSelected').disabled=!canExclude()||!selectedProducts.size;
+  $('#bulkTab').disabled=!canExclude()||!selectedProducts.size;
   const kinds = new Set([...selectedProducts].map(code => selectionTypes.get(code)));
   $('#markActioned').disabled = !kinds.has('MODULOS');
   $('#removeActioned').disabled = !kinds.has('ACCIONADO');
@@ -1578,15 +1579,28 @@ $('#stockRows').addEventListener('change',event=>{
   if(canExclude()&&field.matches('.stock-tab-select'))assignTab(JSON.parse(field.dataset.codes),Number(field.value));
 });
 $('#bulkTab').addEventListener('change',event=>{
-  const index=Number(event.target.value);
+  const choice=event.target.value;
   event.target.value='';
+  if(!canExclude()||!choice)return;
+  let index=Number(choice);
   if(!selectedProducts.size)return toast('Marcá los productos que querés asignar.',true);
+  if(choice==='new'){
+    const onlyActioned=[...selectedProducts].every(code=>selectionTypes.get(code)==='ACCIONADO');
+    const name=prompt('Nombre de la nueva solapa de módulos para los productos seleccionados',
+      onlyActioned&&!stockTabs.some(tab=>tab.name.toUpperCase()==='ACCIONADO')?'ACCIONADO':'');
+    if(name===null)return;
+    index=stockTabs.length;
+    if(!changeTabs([...stockTabs,{name,type:'MODULOS',codes:[]}]))return;
+  }
   if(index>=0&&[...selectedProducts].some(code => {
     const kind = selectionTypes.get(code);
     return (kind === 'ACCIONADO' ? 'MODULOS' : kind) !== stockTabs[index].type;
   }))
     return toast('Seleccioná solo productos del tipo de la solapa.',true);
+  const count=selectedProducts.size;
   assignTab(selectedProducts,index);
+  const destination=index<0?'MÓDULOS':stockTabs[index].name;
+  toast(count+' producto(s) en «'+destination+'». Guardá la grilla para conservar la asignación.');
   selectedProducts.clear();
   updateSelection();
 });
@@ -1604,10 +1618,12 @@ function renderStockTabs(){
   $('#stockTabCount').textContent=stockTabs.length?'· '+stockTabs.length+' personalizadas':'';
   const list=$('#stockTabList'),bulk=$('#bulkTab');
   list.replaceChildren();
-  bulk.replaceChildren(new Option('Asignar a solapa…',''),new Option('Volver a habitual','-1'));
-  bulk.classList.toggle('hidden',!canExclude()||!stockTabs.length);
+  bulk.replaceChildren(new Option('Asignar a solapa…',''),new Option('+ Crear solapa y asignar…','new'));
+  bulk.disabled=!selectedProducts.size;
+  if(stockTabs.some(tab=>tab.type==='MODULOS'))bulk.add(new Option('Volver a MÓDULOS','-1'));
+  bulk.classList.toggle('hidden',!canExclude());
   stockTabs.forEach((tab,i)=>{
-    bulk.add(new Option(tab.name+' · '+tab.type,String(i)));
+    if(tab.type==='MODULOS')bulk.add(new Option(tab.name,String(i)));
     const row=document.createElement('div'),title=document.createElement('strong');
     title.textContent=tab.name+' · '+tab.type+' · '+tab.codes.length+' códigos';
     row.append(title);
