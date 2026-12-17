@@ -116,12 +116,16 @@ async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none')
       const codes=[r.COD_ANIO,r.MODC,r.COLORC].join('');
       const season=[r.COD_ANIO,r.COD_TEM,r.MODC,r.COLORC].join('');
       const title=[show('model')&&r.DMODC,show('color')&&r.DCOLORC,show('brand')&&r.MARCA].filter(Boolean);
-      text(title.join('   ·   '),x,y+6,565-x,11,true);
+      const badge=single?'SUELTOS':'MÓDULOS';
+      const accent=single?'#08705c':'#164d91';
+      doc.roundedRect(x,y+3,65,15,3).fill(accent);
+      text(badge,x,y+6.5,65,9,true,'center','#ffffff');
+      text(title.join('   ·   '),x+72,y+6,565-x-72,11,true);
       text([...new Set([codes,season])].filter(Boolean).join('   /   '),x,y+21,560-x,8,false,'left',blue);
       const range=breakdown.length>1 ? ` (${breakdown[0][0]} al ${breakdown.at(-1)[0]})` : '';
-      const heading=[kind==='Modules'?'Módulo':'Accionado',show('curve')&&r.TALLC&&r.TALLC+range,
+      const heading=[kind==='Actioned'&&'ACCIONADO',show('curve')&&r.TALLC&&r.TALLC+range,
         show('pairs')&&r.PARES&&r.PARES+' pares'].filter(Boolean);
-      text(single?'Sueltos':heading.join('  ·  '),x,y+33,195,8,true);
+      text(single?(stockVisible?'Stock por talle':'Talles'):heading.join('  ·  '),x,y+33,195,8,true,'left',accent);
       if(single){
         labels.forEach((label,j)=>{
           const top=y+35+24*Math.floor(j/12),left=x+(j%12)*20;
