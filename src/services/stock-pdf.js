@@ -50,7 +50,7 @@ function reportLines(rows,grouping='line',order) {
   return lines;
 }
 
-async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none',palette,order){
+async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none',palette,order,hiddenStock=columns){
   if(rows.some(r=>r.ID_EMPRESA!==company.ID_EMPRESA))throw new Error('Empresa inválida');
   const lines=reportLines(rows,grouping,order), show=key=>columns.includes(key);
   if(!lines.size)throw Object.assign(new Error('La grilla no tiene productos para exportar.'),{status:400});
@@ -102,7 +102,7 @@ async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none',
       // Read a small batch in parallel to avoid one network round trip per photo.
       if(show('image') && i%6===0)await Promise.all(items.slice(i,i+6).map(entry=>photo(entry.r)));
       const {r,kind,stock,sizes}=item;
-      const single=kind==='Singles', stockVisible=!show('hideStock'+kind);
+      const single=kind==='Singles', stockVisible=!hiddenStock.includes('hideStock'+kind);
       const labels=[...sizes.keys()].sort(compareSizes);
       const breakdown=!single&&show('pairs')?moduleSizes(r):[];
       const blocks=single?Math.ceil(labels.length/12):Math.ceil(breakdown.length/7);

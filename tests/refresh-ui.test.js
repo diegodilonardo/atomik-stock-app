@@ -192,3 +192,12 @@ test('guardar una grilla incluye la agrupación PDF elegida sin guardar la progr
   await vm.runInContext('saveGrid(true)',h.context);
   assert.deepEqual(requests,[['POST','line'],['PUT','license']]);
 });
+
+test('usuario con permiso de crear puede seleccionar sueltos agrupados para excluir por código',()=>{
+  const h=harness();
+  h.context.product={GROUPED_SINGLE:true,STOCK:3,SIZES:[{label:'M',stock:3,items:[{code:'A'},{code:'B'}]}]};
+  vm.runInContext("state.user={role:'CONSULTA',gridActions:['create']}",h.context);
+  assert.match(vm.runInContext('rowHtml(product)',h.context),/class="row-check" data-kind="SUELTOS"/);
+  vm.runInContext("state.user.gridActions=[]",h.context);
+  assert.doesNotMatch(vm.runInContext('rowHtml(product)',h.context),/row-check/);
+});

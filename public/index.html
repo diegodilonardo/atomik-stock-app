@@ -92,13 +92,13 @@
         </div>
         <div class="toolbar">
           <div class="search"><span>⌕</span><input id="searchInput" maxlength="200" aria-label="Buscar por año, modelo, color o código" placeholder="Ej.: 26 emmet blanco" title="Combiná año, modelo, color o código en cualquier orden. Separá con espacios o comas."></div>
-          <div class="bulk admin-only">
+          <div class="bulk stock-selection hidden">
             <span id="selectionCount" aria-live="polite">0 producto(s) seleccionado(s)</span>
             <button id="clearSelection" class="secondary" disabled>Limpiar selección</button>
             <select id="bulkTab" aria-label="Asignar seleccionados a solapa" class="hidden"></select>
             <button id="excludeSelected" class="secondary" disabled>Excluir de la grilla</button>
-            <button id="markActioned" class="secondary" disabled>Marcar como accionado</button>
-            <button id="removeActioned" class="secondary" disabled>Quitar accionado</button>
+            <button id="markActioned" class="secondary admin-only" disabled>Marcar como accionado</button>
+            <button id="removeActioned" class="secondary admin-only" disabled>Quitar accionado</button>
           </div>
         </div>
         <details id="stockTabPanel" class="grid-section hidden">
@@ -120,7 +120,7 @@
         </details>
         <div id="stockTableScroll" class="table-wrap">
           <table>
-            <thead><tr><th class="admin-only"><input id="selectAll" type="checkbox" aria-label="Seleccionar página"></th><th>Imagen</th><th>Tipo</th><th>Año</th><th>Modelo</th><th>Color</th><th id="sizeColumnTitle">Curva / talle</th><th>Sexo</th><th>Edad</th><th>Disciplina</th><th>Código alfa</th><th>Stock</th><th title="Precio base por par: P_BAS dividido por PARES">Precio base</th><th>Precio mayorista</th><th>Precio público</th></tr></thead>
+            <thead><tr><th class="stock-selection hidden"><input id="selectAll" type="checkbox" aria-label="Seleccionar página"></th><th>Imagen</th><th>Tipo</th><th>Año</th><th>Modelo</th><th>Color</th><th id="sizeColumnTitle">Curva / talle</th><th>Sexo</th><th>Edad</th><th>Disciplina</th><th>Código alfa</th><th>Stock</th><th title="Precio base por par: P_BAS dividido por PARES">Precio base</th><th>Precio mayorista</th><th>Precio público</th></tr></thead>
             <tbody id="stockRows"></tbody>
           </table>
         </div>
@@ -146,7 +146,7 @@
           </div>
           <details class="grid-columns-section"><summary>Columnas del Excel</summary>
             <h4 class="excel-options-title">1. Columnas visibles</h4><p>Marcá los datos que querés mostrar en el Excel.</p>
-            <div id="excelColumns" class="excel-columns"></div><section class="excel-stock-options" aria-labelledby="excelStockTitle"><h4 id="excelStockTitle">2. Mostrar stock por solapa</h4><p>Marcado: incluye el stock y limita el pedido a la disponibilidad. Sin marcar: no exporta cantidades de stock y permite pedidos enteros mayores o iguales a cero. La solapa se sigue exportando.</p><div id="excelStockSheets" class="excel-columns"></div><p class="excel-stock-example">Ejemplo: para mostrar stock solo en SUELTOS, dejá marcada únicamente esa opción.</p></section><section class="excel-stock-options"><h4>3. Formato de SUELTOS</h4><label>Cómo organizar los productos<select id="singlesExcelFormat"><option value="grouped">Agrupado por modelo y color — talles en horizontal</option><option value="list">En lista — una fila por producto y talle</option></select></label><p>Se guarda para esta grilla. RESUMEN y PEDIDO funcionan con ambos formatos.</p></section><p class="excel-options-save">Al terminar, presioná <strong>Guardar cambios</strong> para aplicar esta configuración a la grilla.</p>
+            <div id="excelColumns" class="excel-columns"></div><section class="excel-stock-options" aria-labelledby="excelStockTitle"><h4 id="excelStockTitle">2. Mostrar stock en Excel</h4><p>Marcado: incluye el stock y limita el pedido a la disponibilidad. Sin marcar: no exporta cantidades de stock y permite pedidos enteros mayores o iguales a cero. La solapa se sigue exportando.</p><div id="excelStockSheets" class="excel-columns"></div><p class="excel-stock-example">Ejemplo: para mostrar stock solo en SUELTOS, dejá marcada únicamente esa opción.</p></section><section class="excel-stock-options"><h4>3. Formato de SUELTOS</h4><label>Cómo organizar los productos<select id="singlesExcelFormat"><option value="grouped">Agrupado por modelo y color — talles en horizontal</option><option value="list">En lista — una fila por producto y talle</option></select></label><p>Se guarda para esta grilla. RESUMEN y PEDIDO funcionan con ambos formatos.</p></section><p class="excel-options-save">Al terminar, presioná <strong>Guardar cambios</strong> para aplicar esta configuración a la grilla.</p>
           </details>
           <section class="excel-stock-options">
             <h4>Orden de productos en PDF y Excel</h4>
@@ -170,6 +170,9 @@
               <button type="button" class="secondary" id="reloadStockModels">Actualizar modelos</button>
               <p>Al mover un modelo se activa el orden manual. Guardá la grilla para conservarlo. Si lo desactivás, podés volver a usarlo más adelante.</p>
             </details>
+            <h4>Mostrar stock en el PDF</h4>
+            <p>Marcá dónde mostrar las existencias. Si desmarcás una opción, se conservan los productos y talles, sin cantidades disponibles ni totales que las revelen. El Excel se configura por separado.</p>
+            <div id="pdfStockSheets" class="excel-columns"></div>
             <label>Colores del PDF
               <select id="pdfPalette">
                 <option value="classic">Clásico · azul y verde</option>

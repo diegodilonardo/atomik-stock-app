@@ -5,9 +5,15 @@ function invalid(message) { return Object.assign(new Error(message), { status: 4
 
 function normalizeRules(input = {}, strict = false) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw invalid('Reglas invalidas');
-  const allowed = ['stockOrder','pdfPalette','stockTabs','excludedCodes', 'excelColumns', 'brand', 'priceList', 'license', 'rubro', 'year', 'season', 'level', 'type', 'search', 'positiveStock', 'actioned'];
+  const allowed = ['pdfHiddenStock','stockOrder','pdfPalette','stockTabs','excludedCodes', 'excelColumns', 'brand', 'priceList', 'license', 'rubro', 'year', 'season', 'level', 'type', 'search', 'positiveStock', 'actioned'];
   if (strict && Object.keys(input).some(key => !allowed.includes(key))) throw invalid('La grilla contiene una regla no admitida');
   const result = {};
+  if(input.pdfHiddenStock!==undefined){
+    const hidden=input.pdfHiddenStock;
+    if(!Array.isArray(hidden)||hidden.some(key=>!['hideStockSingles','hideStockActioned','hideStockModules'].includes(key)))
+      throw invalid('Visibilidad de stock del PDF inválida');
+    result.pdfHiddenStock=[...new Set(hidden)].sort();
+  }
   if(input.stockOrder!==undefined){
     require('./stock-order').stockOrder(input.stockOrder);
     if(input.stockOrder)result.stockOrder=input.stockOrder;

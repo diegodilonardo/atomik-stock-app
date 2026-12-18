@@ -111,3 +111,20 @@ for(const palette of ['mono','montagne','47street'])test('PDF '+palette+' combin
   const file=await buildStockPdf(company,rows,palette,['model'],'line',palette);
   assert.equal(file.subarray(0,4).toString(),'%PDF');
 });
+
+test('visibilidad de stock independiente para PDF y compatible con grillas anteriores',async()=>{
+  const {normalizeRules}=require('../src/services/stock-rules');
+  const {inflateSync}=require('node:zlib');
+  async function showsStock(excelColumns,pdfHiddenStock){
+    const rules=normalizeRules({excelColumns,pdfHiddenStock},true);
+    const pdf=await buildStockPdf(company,[row],'Stock',rules.excelColumns,'none','classic','',rules.pdfHiddenStock);
+    const stream=pdf.toString('latin1').split('stream\n')[1].split('\nendstream')[0];
+    const content=inflateSync(Buffer.from(stream,'latin1')).toString();
+    const text=[...content.matchAll(/<([0-9a-f]+)>/gi)].map(match=>Buffer.from(match[1],'hex').toString()).join('');
+    return text.includes('TOTAL PARES');
+  }
+  assert.equal(await showsStock(['hideStockSingles'],[]),true);
+  assert.equal(await showsStock([],['hideStockSingles']),false);
+  assert.equal(await showsStock(['hideStockSingles'],undefined),false);
+  assert.throws(()=>normalizeRules({pdfHiddenStock:['otro']},true),{status:400});
+});

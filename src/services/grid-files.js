@@ -46,7 +46,7 @@ async function generate(company,grid,data,now=new Date()){
       await require('./excel-service').replaceSharedExcel({...company,EXCEL_PATH:target},data,columns,grid.rules.stockTabs,true,grid.rules.stockOrder);
       continue;
     }
-    const buffer=await require('./stock-pdf').buildStockPdf(company,data,grid.NAME,columns,grid.PDF_GROUPING,grid.rules.pdfPalette,grid.rules.stockOrder);
+    const buffer=await require('./stock-pdf').buildStockPdf(company,data,grid.NAME,columns,grid.PDF_GROUPING,grid.rules.pdfPalette,grid.rules.stockOrder,grid.rules.pdfHiddenStock);
     await fs.mkdir(path.dirname(target),{recursive:true});
     const temp=target+'.'+randomUUID()+'.tmp';
     try{

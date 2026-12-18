@@ -74,6 +74,14 @@ function renderExclusions(){
 }
 
 let selectedExcelColumns;
+let pdfHiddenStock=[];
+function pdfVisibility(rules){
+  return [...(rules.pdfHiddenStock ?? (rules.excelColumns||[]).filter(key=>Object.hasOwn(stockSheetOptions,key)))].sort();
+}
+$('#pdfStockSheets').addEventListener('change',()=>{
+  pdfHiddenStock=$$('#pdfStockSheets input:not(:checked)').map(input=>input.dataset.pdfStock).sort();
+  renderGridState();
+});
 
 const excelColumnOptions = { image:'Imagen', year:'Año', model:'Modelo', color:'Color', curve:'Curva (módulos)', pairs:'Pares por talle (módulos)', sex:'Sexo', age:'Edad', discipline:'Disciplina', wholesale:'Precio mayorista', public:'Precio público', base:'Precio base', brand:'Marca', license:'Licencia' };
 
@@ -389,7 +397,7 @@ function rowHtml(row) {
 
   if (row.GROUPED_SINGLE) return singleRowHtml(row);
 
-  const adminCell = state.user.role === 'ADMIN' ? `<td><input class="row-check" data-kind="${escapeHtml(row.CLASSIFICATION)}" type="checkbox" value="${escapeHtml(row.COD_ALFA)}"${selectedProducts.has(row.COD_ALFA) ? ' checked' : ''}></td>` : '';
+  const adminCell = canSelectStock() ? `<td><input class="row-check" data-kind="${escapeHtml(row.CLASSIFICATION)}" type="checkbox" value="${escapeHtml(row.COD_ALFA)}"${selectedProducts.has(row.COD_ALFA) ? ' checked' : ''}></td>` : '';
 
   const possibleActioned = row.CLASSIFICATION !== 'ACCIONADO' && (row.POSSIBLE_ACTIONED === true || row.POSSIBLE_ACTIONED === 1);
 
@@ -405,7 +413,11 @@ function rowHtml(row) {
 
 
 
+function canSelectStock(){return state.user?.role==='ADMIN'||canExclude();}
 function singleRowHtml(row) {
+  const codes=[...new Set(row.SIZES.flatMap(size=>size.items.map(item=>item.code)))];
+  const checkbox=codes.length&&canExclude()
+    ? '<input type="checkbox" class="row-check" data-kind="SUELTOS" aria-label="Seleccionar todos los talles de la fila" data-codes="'+escapeHtml(JSON.stringify(codes))+'">' : '';
 
   const sizes = `<table class="size-stock" aria-label="Talles y stock"><thead><tr>${row.SIZES.map(size => `<th scope="col">${escapeHtml(size.label)}</th>`).join('')}</tr></thead><tbody><tr>${row.SIZES.map(size => `<td>${integer(size.stock)}</td>`).join('')}</tr></tbody></table>`;
 
@@ -413,7 +425,7 @@ function singleRowHtml(row) {
 
   const price = value => value == null ? 'Ver por talle' : money(value);
 
-  return `<tr${row.POSSIBLE_ACTIONED ? ' class="possible-actioned"' : ''}>${state.user.role === 'ADMIN' ? '<td></td>' : ''}${productPhoto(row)}<td><span class="tag">SUELTOS</span>${tabPicker("SUELTOS",row.SIZES.flatMap(size=>size.items.map(i=>i.code)))}${row.POSSIBLE_ACTIONED ? '<span class="actioned-warning">Posible accionado</span>' : ''}</td><td>${escapeHtml(row.COD_ANIO || '—')}</td><td>${escapeHtml(row.DMODC)}</td><td>${escapeHtml(row.DCOLORC)}</td><td>${sizes}</td><td>${escapeHtml(row.SEXO)}</td><td>${escapeHtml(row.EDAD)}</td><td>${escapeHtml(row.DISCIPLINA)}</td><td>${details}${excludeButton(row.SIZES.flatMap(size=>size.items.map(i=>i.code)),'Excluir fila')}</td><td class="number">${integer(row.STOCK)}</td><td class="number">${price(row.PRICE_BASE)}</td><td class="number">${price(row.PRICE_WHOLESALE)}</td><td class="number">${price(row.PRICE_PUBLIC)}</td></tr>`;
+  return `<tr${row.POSSIBLE_ACTIONED ? ' class="possible-actioned"' : ''}>${canSelectStock() ? '<td>'+checkbox+'</td>' : ''}${productPhoto(row)}<td><span class="tag">SUELTOS</span>${tabPicker("SUELTOS",row.SIZES.flatMap(size=>size.items.map(i=>i.code)))}${row.POSSIBLE_ACTIONED ? '<span class="actioned-warning">Posible accionado</span>' : ''}</td><td>${escapeHtml(row.COD_ANIO || '—')}</td><td>${escapeHtml(row.DMODC)}</td><td>${escapeHtml(row.DCOLORC)}</td><td>${sizes}</td><td>${escapeHtml(row.SEXO)}</td><td>${escapeHtml(row.EDAD)}</td><td>${escapeHtml(row.DISCIPLINA)}</td><td>${details}${excludeButton(row.SIZES.flatMap(size=>size.items.map(i=>i.code)),'Excluir fila')}</td><td class="number">${integer(row.STOCK)}</td><td class="number">${price(row.PRICE_BASE)}</td><td class="number">${price(row.PRICE_WHOLESALE)}</td><td class="number">${price(row.PRICE_PUBLIC)}</td></tr>`;
 
 }
 
@@ -688,7 +700,7 @@ async function loadFilters() {
 
 function currentRules() {
 
-  return { stockOrder:readStockOrder(), pdfPalette: $('#pdfPalette').value || 'classic', stockTabs, excludedCodes:[...excludedCodes], excelColumns: selectedExcelColumns, brand: pickers.brand.values, priceList: $('#priceListFilter').value, license: pickers.license.values, rubro: pickers.rubro.values, year: pickers.year.values, season: pickers.season.values,
+  return { pdfHiddenStock, stockOrder:readStockOrder(), pdfPalette: $('#pdfPalette').value || 'classic', stockTabs, excludedCodes:[...excludedCodes], excelColumns: selectedExcelColumns, brand: pickers.brand.values, priceList: $('#priceListFilter').value, license: pickers.license.values, rubro: pickers.rubro.values, year: pickers.year.values, season: pickers.season.values,
 
     actioned: $('#actionedFilter').value, level: pickers.level.values, type: state.type, search: $('#searchInput').value.trim(), positiveStock: $('#positiveStock').checked };
 
@@ -718,27 +730,43 @@ function updateSelection() {
 
   const boxes = $$('.row-check');
   if(!selectedProducts.size)selectionTypes.clear();
-  for(const box of boxes)if(selectedProducts.has(box.value))selectionTypes.set(box.value,box.dataset.kind);
+  for(const box of boxes){
+    const codes=selectionCodes(box);
+    const chosen=codes.filter(code=>selectedProducts.has(code));
+    for(const code of chosen)selectionTypes.set(code,box.dataset.kind);
+    box.checked=chosen.length===codes.length;
+    box.indeterminate=chosen.length>0&&!box.checked;
+  }
 
-  boxes.forEach(box => { box.checked = selectedProducts.has(box.value); });
+
 
   const checked = boxes.filter(box => box.checked).length;
 
   $('#selectAll').checked = boxes.length > 0 && checked === boxes.length;
 
-  $('#selectAll').indeterminate = checked > 0 && checked < boxes.length;
+  $('#selectAll').indeterminate = boxes.some(box=>box.indeterminate) || (checked > 0 && checked < boxes.length);
 
-  $('#selectionCount').textContent = `${selectedProducts.size} producto(s) seleccionado(s)`;
+  $('#selectionCount').textContent = `${selectedProducts.size} código(s) seleccionado(s)`;
 
   $('#excludeSelected').disabled=!canExclude()||!selectedProducts.size;
-  $('#bulkTab').disabled=!canExclude()||!selectedProducts.size;
+
   const kinds = new Set([...selectedProducts].map(code => selectionTypes.get(code)));
+  $('#bulkTab').disabled=!canExclude()||!selectedProducts.size||kinds.has('SUELTOS');
   $('#markActioned').disabled = !kinds.has('MODULOS');
   $('#removeActioned').disabled = !kinds.has('ACCIONADO');
   $('#clearSelection').disabled = selectedProducts.size === 0;
 
 }
 
+function selectionCodes(box){
+  return box.dataset.codes ? JSON.parse(box.dataset.codes) : [box.value];
+}
+function selectStockRow(box,checked){
+  for(const code of selectionCodes(box)){
+    if(checked)selectedProducts.add(code);
+    else selectedProducts.delete(code);
+  }
+}
 async function loadStock() {
 
   const requestVersion = ++stockRequestVersion;
@@ -775,7 +803,7 @@ async function loadStock() {
     return loadStock();
   }
 
-  $('#stockRows').innerHTML = result.data.map(rowHtml).join('') || `<tr><td colspan="${state.user.role === 'ADMIN' ? 15 : 14}">No se encontraron productos.</td></tr>`;
+  $('#stockRows').innerHTML = result.data.map(rowHtml).join('') || `<tr><td colspan="${canSelectStock() ? 15 : 14}">No se encontraron productos.</td></tr>`;
 
   const from = state.total ? (state.page - 1) * state.pageSize + 1 : 0;
 
@@ -974,7 +1002,7 @@ $('#nextPage').addEventListener('click', () => { state.page += 1; loadStock().ca
 
 $('#selectAll').addEventListener('change', (event) => {
 
-  $$('.row-check').forEach(box => { if (event.target.checked) selectedProducts.add(box.value); else selectedProducts.delete(box.value); });
+  $$('.row-check').forEach(box => selectStockRow(box,event.target.checked));
 
   updateSelection();
 
@@ -984,7 +1012,7 @@ $('#stockRows').addEventListener('change', event => {
 
   if (!event.target.matches('.row-check')) return;
 
-  if (event.target.checked) selectedProducts.add(event.target.value); else selectedProducts.delete(event.target.value);
+  selectStockRow(event.target,event.target.checked);
 
   updateSelection();
 
@@ -1096,7 +1124,7 @@ $('#companyForm').addEventListener('submit', async event => {
 
 function normalizedRulesKey(rules) {
 
-  return JSON.stringify({ stockOrder:rules.stockOrder||'', pdfPalette:rules.pdfPalette||'classic', stockTabs:rules.stockTabs||[], excludedCodes:[...(rules.excludedCodes||[])].sort(), excelColumns: [...(rules.excelColumns || defaultExcelColumns)].sort(), brand: [...(rules.brand || [])].sort(), priceList: rules.priceList || '', license: [...(rules.license || [])].sort(), rubro: [...rules.rubro].sort(), year: [...rules.year].sort(),
+  return JSON.stringify({ pdfHiddenStock:pdfVisibility(rules), stockOrder:rules.stockOrder||'', pdfPalette:rules.pdfPalette||'classic', stockTabs:rules.stockTabs||[], excludedCodes:[...(rules.excludedCodes||[])].sort(), excelColumns: [...(rules.excelColumns || defaultExcelColumns)].sort(), brand: [...(rules.brand || [])].sort(), priceList: rules.priceList || '', license: [...(rules.license || [])].sort(), rubro: [...rules.rubro].sort(), year: [...rules.year].sort(),
 
     season: [...rules.season].sort(), level: [...rules.level].sort(), type: rules.type, search: rules.search, positiveStock: rules.positiveStock, actioned: rules.actioned || '' });
 
@@ -1106,6 +1134,8 @@ function normalizedRulesKey(rules) {
 
 function canGrid(action){return state.user?.gridActions?.includes(action)??(state.user?.role==='ADMIN');}
 function renderGridState() {
+  $$('.stock-selection').forEach(el=>el.classList.toggle('hidden',!canSelectStock()));
+  $('#excludeSelected').classList.toggle('hidden',!canExclude());
   const manageable=Boolean(selectedGrid && selectedGrid.canManage!==false);
   $('#gridEditor').classList.toggle('hidden',!['create','edit','archive'].some(canGrid));
   $('#schedulePanel').classList.toggle('hidden',!['schedule','generate','email','draft'].some(canGrid));
@@ -1208,6 +1238,9 @@ function applyGridRules(rules) {
   for(const code of rules.excludedCodes||[])excludedCodes.add(code);
 
   selectedExcelColumns = rules.excelColumns;
+  pdfHiddenStock=pdfVisibility(rules);
+  $('#pdfStockSheets').innerHTML=Object.entries(stockSheetOptions).map(([key,label])=>
+    '<label><input type="checkbox" data-pdf-stock="'+key+'" '+(pdfHiddenStock.includes(key)?'':'checked')+'> '+label+'</label>').join('');
 
   renderExcelColumns();
 
@@ -1584,6 +1617,7 @@ $('#bulkTab').addEventListener('change',event=>{
   if(!canExclude()||!choice)return;
   let index=Number(choice);
   if(!selectedProducts.size)return toast('Marcá los productos que querés asignar.',true);
+  if([...selectedProducts].some(code=>selectionTypes.get(code)==='SUELTOS'))return;
   if(choice==='new'){
     const onlyActioned=[...selectedProducts].every(code=>selectionTypes.get(code)==='ACCIONADO');
     const name=prompt('Nombre de la nueva solapa de módulos para los productos seleccionados',
@@ -1619,7 +1653,7 @@ function renderStockTabs(){
   const list=$('#stockTabList'),bulk=$('#bulkTab');
   list.replaceChildren();
   bulk.replaceChildren(new Option('Asignar a solapa…',''),new Option('+ Crear solapa y asignar…','new'));
-  bulk.disabled=!selectedProducts.size;
+  bulk.disabled=!selectedProducts.size||[...selectedProducts].some(code=>selectionTypes.get(code)==='SUELTOS');
   if(stockTabs.some(tab=>tab.type==='MODULOS'))bulk.add(new Option('Volver a MÓDULOS','-1'));
   bulk.classList.toggle('hidden',!canExclude());
   stockTabs.forEach((tab,i)=>{

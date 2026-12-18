@@ -16,6 +16,18 @@ test('actualiza la selección sin casillas y con una o varias filas',()=>{
   });
   update();
   assert.equal(controls['#selectAll'].checked,false);
+  boxes.push({dataset:{kind:'SUELTOS',codes:'["S","M"]'}});
+  selectedProducts.add('S');
+  update();
+  assert.equal(controls['#selectAll'].indeterminate,true);
+  selectedProducts.add('M');
+  update();
+  assert.equal(controls['#selectAll'].checked,true);
+  assert.equal(controls['#excludeSelected'].disabled,false);
+  assert.equal(controls['#markActioned'].disabled,true);
+  assert.equal(controls['#removeActioned'].disabled,true);
+  boxes.pop();
+  selectedProducts.clear();
   boxes.push({value:'A',dataset:{kind:'MODULOS'}});
   selectedProducts.add('A');
   update();
