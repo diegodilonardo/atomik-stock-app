@@ -55,7 +55,7 @@ async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none',
   const lines=reportLines(rows,grouping,order), show=key=>columns.includes(key);
   if(!lines.size)throw Object.assign(new Error('La grilla no tiene productos para exportar.'),{status:400});
   const index=show('image')?await loadImageIndex(company.IMAGE_DIRECTORY):new Map();
-  const cache=new Map(),{navy,blue,modules,singles,header,body,rule,highlight,markedInk}=require('./pdf-palettes').pdfPalette(palette);
+  const cache=new Map(),{navy,blue,modules,singles,header,body,rule,highlight,markedInk,accent:brandAccent}=require('./pdf-palettes').pdfPalette(palette);
   const {default:PDFDocument}=await import('pdfkit');
   const doc=new PDFDocument({size:'A4',margin:0,autoFirstPage:false,info:{Title:name}});
   const chunks=[];
@@ -73,7 +73,7 @@ async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none',
   function newPage(){
     doc.addPage();
     text(name,20,16,555,13,true,'center');
-    doc.save().moveTo(20,34).lineTo(575,34).lineWidth(1).stroke(blue).restore();
+    doc.save().moveTo(20,34).lineTo(575,34).lineWidth(1).stroke(brandAccent||blue).restore();
     text(company.NOMBRE+'   /   STOCK',20,819,175,8,true);
     text(stamp,195,819,205,8,false,'center');
     text('Página '+(++page),415,819,160,8,true,'right');
@@ -135,7 +135,7 @@ async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none',
         doc.save().roundedRect(x,y+3,65,15,3).lineWidth(1).fillAndStroke('#ffffff','#000000').restore();
       }else doc.roundedRect(x,y+3,65,15,3).fill(accent);
       if(branded&&marked){
-        doc.rect(20,y,2,height-2).fill(markedInk);
+        doc.rect(20,y,2,height-2).fill(brandAccent||markedInk);
         doc.rect(x+72,y+3,72,15).fill(mono?'#343434':markedInk);
         text('ACCIONADO',x+72,y+7,72,8,true,'center','#ffffff');
       }
