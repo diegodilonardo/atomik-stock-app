@@ -241,8 +241,13 @@
         <label>Rol<select id="newRole"><option value="CONSULTA">Consulta</option><option value="ADMIN">Administrador</option></select></label>
         <fieldset id="companyAccess" class="hidden"><legend>Empresas habilitadas</legend>
           <div id="companyChecks"></div>
-          <small>La empresa inicial siempre queda marcada. Con marcas limitadas se permite consultar y descargar. Para habilitar otras acciones sobre grillas propias, marcá los permisos de cada empresa. Todas las marcas incluye las futuras y conserva el rol elegido.</small>
-          <p id="brandAccessStatus" role="status"></p><div id="brandAccess"></div><div id="gridPermissions"></div>
+          <small>La empresa inicial siempre queda habilitada.</small>
+          <h3>Marcas por empresa</h3>
+          <small>«Todas las marcas» incluye las futuras y mantiene el rol elegido. Si elegís marcas específicas, el acceso inicial permite consultar y descargar.</small>
+          <p id="brandAccessStatus" role="status"></p><div id="brandAccess"></div>
+          <h3>Permisos de grillas</h3>
+          <small>Marcá qué acciones puede realizar el usuario en cada empresa sobre sus propias grillas.</small>
+          <div id="gridPermissions"></div>
         </fieldset>
         <div class="user-actions">
           <button class="primary" type="submit">Crear usuario</button>
@@ -259,7 +264,8 @@
         </div>
         <p id="passwordError" role="alert"></p>
       </form>
-      <div class="table-wrap users-table"><table><thead><tr><th>Usuario</th><th>Nombre</th><th>Empresas y marcas</th><th>Rol</th><th>Estado</th><th></th></tr></thead><tbody id="userRows"></tbody></table></div>
+      <h3 class="accounts-heading">Usuarios registrados</h3>
+      <div class="table-wrap users-table"><table><thead><tr><th>Usuario</th><th>Nombre</th><th>Empresas y marcas</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="userRows"></tbody></table></div>
     </section>
   </div>
   <div id="companyModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="companyTitle">

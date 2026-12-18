@@ -1,14 +1,14 @@
 /* Shared application theme. Keep data-density and warning semantics intact. */
 :root {
-  --navy:#172b43; --blue:#2368a5; --blue2:#195486;
-  --ice:#eef4fa; --ink:#243449; --muted:#607086;
-  --line:#dce4ed; --white:#fff; --danger:#b42318;
+  --navy:#102942; --blue:#145eb6; --blue2:#104986;
+  --ice:#eaf2fd; --ink:#20374d; --muted:#536880;
+  --line:#d8e3ee; --white:#fff; --danger:#b42318;
   --shadow:0 12px 32px rgba(23,43,67,.10);
   --surface-soft:#f7f9fc; --focus:rgba(35,104,165,.18);
 }
 body {
   font-family:"Segoe UI Variable","Segoe UI",system-ui,-apple-system,Arial,sans-serif;
-  font-size:14px; line-height:1.5; background:#f3f6fa;
+  font-size:14px; line-height:1.5; background:#f2f6fb; color:var(--ink);
   -webkit-font-smoothing:antialiased;
 }
 button,input,select,textarea { font-family:inherit; }
@@ -39,7 +39,7 @@ input[type=checkbox],input[type=radio] { accent-color:var(--blue); width:16px; h
 .nav-item.active { background:#355574; box-shadow:inset 3px 0 #8fc6f2; }
 .cards article { padding:18px 20px; gap:5px; }
 .cards strong { font-size:27px; font-weight:750; letter-spacing:-.035em; font-variant-numeric:tabular-nums; }
-.cards span { font-size:12px; font-weight:600; }
+.cards span { font-size:13px; font-weight:600; }
 th { background:#f0f4f8; color:#486078; font-weight:700; }
 td { color:var(--ink); }
 tbody tr:hover { background:#f3f7fb; }
@@ -111,3 +111,101 @@ tbody tr:hover { background:#f3f7fb; }
 #gridPermissions label:has(:checked){background:#dceeff;color:#12497b}
 #gridPermissions input {width:16px;height:16px;margin:0;padding:0}
 #gridPermissions button {font-size:12px;padding:6px 9px}
+
+/* Superficies y controles comunes */
+.topbar .eyebrow,.modal-card .eyebrow { color:var(--blue);font-weight:750 }
+.topbar h1,.modal-card h2 { letter-spacing:-.035em }
+.panel,.grid-manager,.cards article,.login-card {
+  box-shadow:0 1px 3px #122d4b06,0 6px 20px #122d4b06;
+}
+.cards article { position:relative; padding-left:25px }
+.cards article::before {
+  content:""; position:absolute; inset:20px auto 20px 0; width:4px;
+  border-radius:0 5px 5px 0; background:var(--metric,var(--blue));
+}
+.cards article:nth-child(2) { --metric:#008678 }
+.cards article:nth-child(3) { --metric:#6454bd }
+.cards article:nth-child(4) { --metric:#bc661d }
+.primary,.secondary,a.button { letter-spacing:.005em }
+.secondary:not(:disabled):hover { background-color:#dbeafe; color:#134f90 }
+input:not([type=checkbox]):not([type=radio]):focus,select:focus,textarea:focus {
+  border-color:var(--blue); box-shadow:0 0 0 3px var(--focus);outline:none;
+}
+table { font-variant-numeric:tabular-nums }
+thead th { background:#edf3f9; color:#395575 }
+#stockTableScroll>table>thead>tr>th { font-size:11px; padding-block:12px }
+.stock-filters small { font-size:12px; color:var(--muted) }
+.grid-section>summary,.fashion-config-item>summary,details.grid-manager>summary,
+.grid-columns-section>summary { cursor:pointer; color:var(--navy) }
+:is(.grid-section,.fashion-config-item,.grid-manager,.grid-columns-section)>summary::marker { color:var(--blue) }
+:is(.grid-section,.fashion-config-item,.grid-manager,.grid-columns-section)[open]>summary { color:var(--blue2) }
+.grid-section[open],details.grid-manager[open] { border-color:#bfd4ea }
+.fashion-config-heading,.fashion-shell .sort-toggle { background:#edf4fc }
+.modal { background:rgb(9 28 49 / 54%); padding:clamp(8px,2vw,28px); grid-template-columns:minmax(0,1fr) }
+.modal-card { max-height:92dvh; box-shadow:0 24px 80px #071d3740; border-radius:18px }
+.modal-card>header { padding-bottom:15px; border-bottom:1px solid var(--line); align-items:center }
+.modal-card .icon-button:hover { background:var(--ice);color:var(--blue2) }
+
+/* Usuarios */
+#usersModal .modal-card { width:min(1160px,100%); padding:0 clamp(14px,2.2vw,30px) 24px }
+#usersModal header { position:sticky; top:0; background:white; z-index:3; padding-top:18px; margin-bottom:14px }
+#userCompanyAssignment { font-size:14px; margin:0 0 14px }
+#userForm { gap:16px 12px; padding:18px; border:1px solid var(--line); background:#f5f8fc }
+#userForm>label { min-width:0; font-size:13px; color:#334963; font-weight:600 }
+#userForm :is(input,select) { min-width:0 }
+#userForm #companyAccess { margin:0; padding:14px 16px; background:white; border-color:var(--line) }
+#companyAccess legend,#companyAccess h3 { font-size:14px; color:var(--navy); font-weight:700 }
+#companyAccess h3 { margin:14px 0 4px; padding-top:14px; border-top:1px solid var(--line) }
+#companyAccess small { display:block; color:var(--muted); font-size:13px; line-height:1.5 }
+#brandAccessStatus:empty { display:none }
+#companyAccess section { border:0; gap:8px; padding:10px 0 0 }
+#companyAccess section strong { font-size:13px; color:#284969 }
+#companyAccess label {
+  display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:8px;
+  background:#fff; border:1px solid var(--line); font-size:13px; font-weight:550;
+  color:#334963; cursor:pointer; overflow-wrap:anywhere;
+}
+#companyAccess label:has(:checked) { color:#104986; border-color:#9abfed; background:#eaf3ff }
+#companyAccess label:hover { border-color:#628fc7 }
+#companyAccess #gridPermissions section {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); align-items:stretch;
+}
+#gridPermissions section strong { grid-column:1/-1 }
+#gridPermissions section button { min-height:36px; font-size:13px }
+#userForm .user-actions { justify-content:flex-end }
+.accounts-heading { margin:22px 0 12px; font-size:17px }
+.users-table { border:1px solid var(--line); border-radius:12px }
+.users-table table { width:100%; white-space:normal }
+.users-table :is(th,td) { text-align:left; padding:11px 10px; overflow-wrap:anywhere }
+.users-table td:first-child { font-weight:700; color:var(--navy) }
+.users-table td:last-child { width:315px }
+.account-buttons { display:flex; gap:5px; flex-wrap:wrap }
+.account-buttons button { font-size:12px; min-height:32px; padding:6px 9px; white-space:normal }
+.account-buttons .user-toggle[data-active=true] { color:var(--danger); background:#fff1ee }
+.users-table :is(.status-active,.status-inactive)::before {
+  content:""; display:inline-block; width:7px;height:7px;border-radius:50%; background:currentColor;margin-right:6px;
+}
+@media(max-width:1000px){
+  #userForm { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .users-table { border:0 }
+  .users-table table,.users-table tbody { display:block }
+  .users-table thead { position:absolute; width:1px;height:1px;overflow:hidden;clip-path:inset(50%) }
+  .users-table tr { display:grid; grid-template-columns:1fr 1fr; gap:6px 14px; border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px }
+  .users-table tr td { padding:0; border:0; width:auto; min-width:0; font-size:13px }
+  .users-table td:nth-child(3),.users-table td:last-child { grid-column:1/-1; width:auto;min-width:0 }
+  .users-table td:nth-child(3)::before { content:"Acceso · ";color:var(--muted) }
+  .users-table td:nth-child(4)::before { content:"Rol · ";color:var(--muted) }
+  .account-buttons { padding-top:6px }
+}
+@media(max-width:540px){
+  #userForm { grid-template-columns:minmax(0,1fr);padding:12px }
+  #userForm #companyAccess { padding:12px }
+  #userForm .user-actions button { flex:1 1 100% }
+  .cards article { padding:14px 10px 14px 16px }
+  .cards strong { font-size:22px }
+}
+
+@media(min-width:900px){
+  #userForm { grid-template-columns:1.1fr 1fr 1.35fr 1fr 1.1fr }
+  #companyAccess #gridPermissions section { grid-template-columns:repeat(5,minmax(0,1fr)) }
+}

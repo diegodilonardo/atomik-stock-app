@@ -487,7 +487,7 @@ function renderPermissions(){
     const id=c.ID_EMPRESA;
     const defaults=$('#newRole').value==='ADMIN'&&!brandSelection[id]?Object.keys(actionLabels):[];
     const actions=gridPermissions[id]??defaults;
-    return '<section data-id="'+id+'"><strong>Grillas de stock &middot; '+escapeHtml(c.NOMBRE)+'</strong>'+
+    return '<section data-id="'+id+'"><strong>'+escapeHtml(c.NOMBRE)+'</strong>'+
       '<label><input type="checkbox" value="all" '+(actions.length===Object.keys(actionLabels).length?'checked':'')+'>Todas</label>'+
       Object.entries(actionLabels).map(([k,v])=>'<label><input type="checkbox" value="'+k+'" '+(actions.includes(k)?'checked':'')+'>'+v+'</label>').join('')+
       '<button class="secondary" type="button">Usar permisos del rol</button></section>';
@@ -596,7 +596,7 @@ async function loadUsers() {
 
     <td class="${user.ACTIVE ? 'status-active' : 'status-inactive'}">${user.ACTIVE ? 'Activo' : 'Inactivo'}</td>
 
-    <td>${(!user.IS_SUPERADMIN && !user.SHARED_ACCOUNT) || superAdmin ? `<button class="secondary user-password" data-id="${user.ID_USER}" data-name="${escapeHtml(user.USERNAME)}">Cambiar contraseña</button>` : ''} ${user.SHARED_ACCOUNT && !superAdmin ? "Cuenta compartida" : !user.IS_SUPERADMIN ? `<button class="secondary user-edit" data-id="${user.ID_USER}">Editar</button> <button class="secondary user-toggle" data-id="${user.ID_USER}" data-active="${user.ACTIVE ? 'true' : 'false'}">${user.ACTIVE ? 'Desactivar' : 'Activar'}</button>` : ''}</td></tr>`).join('');
+    <td><div class="account-buttons">${(!user.IS_SUPERADMIN && !user.SHARED_ACCOUNT) || superAdmin ? `<button class="secondary user-password" data-id="${user.ID_USER}" data-name="${escapeHtml(user.USERNAME)}">Cambiar contraseña</button>` : ''} ${user.SHARED_ACCOUNT && !superAdmin ? "Cuenta compartida" : !user.IS_SUPERADMIN ? `<button class="secondary user-edit" data-id="${user.ID_USER}">Editar</button> <button class="secondary user-toggle" data-id="${user.ID_USER}" data-active="${user.ACTIVE ? 'true' : 'false'}">${user.ACTIVE ? 'Desactivar' : 'Activar'}</button>` : ''}</div></td></tr>`).join('');
 
   $$('.user-edit').forEach(button => button.addEventListener('click', () => {
     const user = result.data.find(item => item.ID_USER === Number(button.dataset.id));
