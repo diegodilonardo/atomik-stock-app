@@ -116,7 +116,8 @@ async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none',
         if(line)band(groupFields[grouping][1]+' · '+line+(i?' · continuación':''),'');
       }
       const mono=palette==='mono';
-      const marked=single?r.ACTIONED_SINGLE:mono&&kind==='Actioned';
+      const branded=mono||palette==='montagne'||palette==='47street';
+      const marked=single?r.ACTIONED_SINGLE:branded&&kind==='Actioned';
       if(marked)doc.rect(20,y,555,height-2).fill(highlight);
       if(show('image')){
         const image=await photo(r);
@@ -128,24 +129,24 @@ async function buildStockPdf(company,rows,name,columns=DEFAULTS,grouping='none',
       const season=[r.COD_ANIO,r.COD_TEM,r.MODC,r.COLORC].join('');
       const title=[show('model')&&r.DMODC,show('color')&&r.DCOLORC,show('brand')&&r.MARCA].filter(Boolean);
       const badge=single?'SUELTOS':'MÓDULOS';
-      const accent=marked?markedInk:single?singles:modules;
+      const accent=marked&&(!branded||mono)?markedInk:single?singles:modules;
       const outlined=mono&&single;
       if(outlined){
         doc.save().roundedRect(x,y+3,65,15,3).lineWidth(1).fillAndStroke('#ffffff','#000000').restore();
       }else doc.roundedRect(x,y+3,65,15,3).fill(accent);
-      if(mono&&marked){
-        doc.rect(20,y,2,height-2).fill('#000000');
-        doc.rect(x+72,y+3,72,15).fill('#343434');
+      if(branded&&marked){
+        doc.rect(20,y,2,height-2).fill(markedInk);
+        doc.rect(x+72,y+3,72,15).fill(mono?'#343434':markedInk);
         text('ACCIONADO',x+72,y+7,72,8,true,'center','#ffffff');
       }
       text(badge,x,y+6.5,65,9,true,'center',outlined?'#000000':'#ffffff');
-      const titleX=x+(mono&&marked?151:72);
+      const titleX=x+(branded&&marked?151:72);
       text(title.join('   ·   '),titleX,y+6,565-titleX,11,true);
       text([...new Set([codes,season])].filter(Boolean).join('   /   '),x,y+21,560-x,8,false,'left',blue);
       const range=breakdown.length>1 ? ` (${breakdown[0][0]} al ${breakdown.at(-1)[0]})` : '';
-      const heading=[!mono&&kind==='Actioned'&&'ACCIONADO',show('curve')&&r.TALLC&&r.TALLC+range,
+      const heading=[!branded&&kind==='Actioned'&&'ACCIONADO',show('curve')&&r.TALLC&&r.TALLC+range,
         show('pairs')&&r.PARES&&r.PARES+' pares'].filter(Boolean);
-      const detail=(marked&&!mono?'ACCIONADO · ':'')+(stockVisible?'Stock por talle':'Talles');
+      const detail=(marked&&!branded?'ACCIONADO · ':'')+(stockVisible?'Stock por talle':'Talles');
       text(single?detail:heading.join('  ·  '),x,y+33,195,8,true,'left',accent);
       if(single){
         labels.forEach((label,j)=>{

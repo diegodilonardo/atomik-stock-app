@@ -96,7 +96,7 @@ test('el PDF respeta la paleta guardada y mantiene el estilo anterior por defect
   const {pdfPalette}=require('../src/services/pdf-palettes');
   assert.deepEqual(pdfPalette(),pdfPalette('classic'));
   assert.throws(()=>normalizeRules({pdfPalette:'constructor'},true),{status:400});
-  for(const key of ['classic','mono','forest','wine']){
+  for(const key of ['classic','mono','forest','wine','montagne','47street']){
     const rules=normalizeRules({pdfPalette:key},true);
     assert.equal(rules.pdfPalette,key);
     const pdf=await buildStockPdf(company,[{...row,ACTIONED_SINGLE:true}], 'Stock',['model'],'none',rules.pdfPalette);
@@ -105,9 +105,9 @@ test('el PDF respeta la paleta guardada y mantiene el estilo anterior por defect
   for(const hex of Object.values(pdfPalette('mono')))assert.equal(new Set(hex.slice(1).match(/../g)).size,1);
 });
 
-test('PDF ATOMIK combina módulos y sueltos normales y accionados',async()=>{
+for(const palette of ['mono','montagne','47street'])test('PDF '+palette+' combina módulos y sueltos normales y accionados',async()=>{
   const rows=[900,900,950,950].map((NIVEL,i)=>({...row,NIVEL,DMODC:'Modelo '+i,
     ACTIONED_SINGLE:i===1,WEB_CLASSIFICATION:i===3?'ACCIONADO':'MODULOS'}));
-  const file=await buildStockPdf(company,rows,'ATOMIK',['model'],'line','mono');
+  const file=await buildStockPdf(company,rows,palette,['model'],'line',palette);
   assert.equal(file.subarray(0,4).toString(),'%PDF');
 });
