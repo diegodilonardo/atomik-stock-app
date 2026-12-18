@@ -209,3 +209,7 @@ thead th { background:#edf3f9; color:#395575 }
   #userForm { grid-template-columns:1.1fr 1fr 1.35fr 1fr 1.1fr }
   #companyAccess #gridPermissions section { grid-template-columns:repeat(5,minmax(0,1fr)) }
 }
+
+#mailConfigStatus:not(:empty) { padding:10px 12px; border-radius:8px; background:#edf4fc; color:#214e78; font-weight:600 }
+#mailConfigStatus.pending { background:#fff3d6; color:#794304 }
+.grid-manager #saveGridMail { width:auto; max-width:100% }

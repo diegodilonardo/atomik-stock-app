@@ -201,3 +201,35 @@ test('usuario con permiso de crear puede seleccionar sueltos agrupados para excl
   vm.runInContext("state.user.gridActions=[]",h.context);
   assert.doesNotMatch(vm.runInContext('rowHtml(product)',h.context),/row-check/);
 });
+test('el correo y sus adjuntos se guardan y recuperan por grilla',async()=>{
+  const h=harness(), records=new Map();
+  h.element('#gridEmailFormat').options=['both','excel','pdf'].map(value=>({value}));
+  vm.runInContext("state.user={role:'ADMIN'}; renderGridState=()=>{}; renderExportStatus=()=>{}; toast=()=>{}",h.context);
+  h.context.api=async(url,options)=>{
+    const body=JSON.parse(options.body);
+    const grid={ID_GRID:Number(url.split('/')[3]),NAME:url,VERSION:2,EXPORT_FORMAT:body.format,
+      EXPORT_ENABLED:body.enabled,EMAIL_ENABLED:body.emailEnabled,EMAIL_FORMAT:body.emailFormat,
+      EMAIL_SUBJECT:body.emailSubject,EMAIL_BODY:body.emailBody,EMAIL_RECIPIENTS:body.emailRecipients};
+    records.set(grid.ID_GRID,grid);
+    return grid;
+  };
+  for(const [id,format] of [[1,'pdf'],[2,'excel']]){
+    vm.runInContext("selectedGrid={ID_GRID:"+id+",VERSION:1,EXPORT_FORMAT:'both',EXPORT_ENABLED:true};renderSchedule()",h.context);
+    h.element('#gridEmailFormat').value=format;
+    h.element('#gridEmailEnabled').checked=true;
+    h.element('#gridEmailRecipients').value=format+'@example.com';
+    h.element('#gridEmailSubject').value='Oferta '+id;
+    h.element('#gridEmailBody').value='Mensaje '+id;
+    assert.equal(vm.runInContext('mailDirty()',h.context),true);
+    await vm.runInContext('saveSchedule()',h.context);
+    assert.equal(vm.runInContext('mailDirty()',h.context),false);
+  }
+  assert.equal(records.size,2);
+  h.context.original=records.get(1);
+  vm.runInContext('selectedGrid=original;renderSchedule()',h.context);
+  assert.equal(h.element('#gridEmailFormat').value,'pdf');
+  assert.equal(h.element('#gridEmailEnabled').checked,true);
+  assert.equal(h.element('#gridEmailRecipients').value,'pdf@example.com');
+  assert.equal(h.element('#gridEmailSubject').value,'Oferta 1');
+  assert.equal(h.element('#gridEmailBody').value,'Mensaje 1');
+});

@@ -1139,7 +1139,7 @@ function renderGridState() {
   const manageable=Boolean(selectedGrid && selectedGrid.canManage!==false);
   $('#gridEditor').classList.toggle('hidden',!['create','edit','archive'].some(canGrid));
   $('#schedulePanel').classList.toggle('hidden',!['schedule','generate','email','draft'].some(canGrid));
-  for(const [id,key] of Object.entries({createGrid:'create',updateGrid:'edit',archiveGrid:'archive',saveSchedule:'schedule',generateGridNow:'generate',emailGridNow:'email',downloadGridEmail:'draft'})){
+  for(const [id,key] of Object.entries({createGrid:'create',updateGrid:'edit',archiveGrid:'archive',saveSchedule:'schedule',saveGridMail:'schedule',generateGridNow:'generate',emailGridNow:'email',downloadGridEmail:'draft'})){
     $('#'+id).classList.toggle('hidden',!canGrid(key));
   }
   $('#exportPath').readOnly=state.user?.role!=='ADMIN';
@@ -1286,6 +1286,10 @@ let gridSelectionVersion = 0;
 
 $('#savedGrid').addEventListener('change', async () => {
 
+  if(mailDirty()&&!confirm('¿Descartar los cambios de correo y programación sin guardar?')){
+    $('#savedGrid').value=selectedGrid.ID_GRID;
+    return;
+  }
   const selectionVersion = ++gridSelectionVersion;
 
   try {
@@ -1319,6 +1323,8 @@ async function saveGrid(update) {
   const button = $(update ? '#updateGrid' : '#createGrid');
 
   if (update && !selectedGrid) return;
+  const keepSchedule=update && mailDirty();
+  if(!update && mailDirty()&&!confirm('La nueva grilla se crea sin programación. ¿Descartar los cambios de correo pendientes?'))return;
 
   const name = $('#gridName').value.trim();
 
@@ -1336,9 +1342,10 @@ async function saveGrid(update) {
 
     $('#gridName').value = selectedGrid.NAME;
 
-    renderSchedule();
-
-    await loadGrids(); toast(update ? 'Cambios guardados.' : 'Grilla creada.');
+    if(keepSchedule)showMailConfig();
+    else renderSchedule();
+    await loadGrids();
+    toast(keepSchedule?'Grilla guardada. Falta guardar el correo y la programación.':update?'Cambios guardados.':'Grilla creada.');
 
   } catch (error) { toast(error.message, true); }
 
@@ -1389,6 +1396,34 @@ $('#exportFormat').addEventListener('change',()=>{
   syncEmailFormat($('#gridEmailFormat').value);
   $('#pdfGrouping').disabled=!canGrid('schedule')||$('#exportFormat').value==='excel';
 });
+let savedMailFields='';
+function mailFields(){
+  return {
+    enabled:$('#exportEnabled').checked,time:$('#exportTime').value,
+    path:$('#exportPath').value.trim(),format:$('#exportFormat').value,
+    emailFormat:$('#gridEmailFormat').value,emailEnabled:$('#gridEmailEnabled').checked,
+    emailRecipients:$('#gridEmailRecipients').value,emailSubject:$('#gridEmailSubject').value,
+    emailBody:$('#gridEmailBody').value
+  };
+}
+function mailDirty(){
+  return Boolean(selectedGrid && savedMailFields && savedMailFields!==JSON.stringify(mailFields()));
+}
+function showMailConfig(){
+  const grid=selectedGrid, pending=mailDirty(), message=$('#mailConfigStatus');
+  message.classList.toggle('pending',pending);
+  if(!grid){message.textContent='';return;}
+  if(pending){
+    message.textContent='Cambios sin guardar en «'+grid.NAME+'». Usá Guardar correo y programación.';
+    return;
+  }
+  const attachments={excel:'Excel',pdf:'PDF',both:'Excel y PDF'};
+  const status=!grid.EMAIL_ENABLED?'Desactivado':grid.EXPORT_ENABLED?'Activo':'En pausa hasta activar la exportación diaria';
+  const count=(grid.EMAIL_RECIPIENTS||'').split(/[;,]/).filter(Boolean).length;
+  message.textContent='«'+grid.NAME+'» · '+status+' · '+attachments[grid.EMAIL_FORMAT||grid.EXPORT_FORMAT||'excel']+' · '+count+' destinatario(s)';
+}
+$('#gridSchedule').addEventListener('input',showMailConfig);
+$('#gridSchedule').addEventListener('change',showMailConfig);
 function renderSchedule() {
   $('#exportFormat').value=selectedGrid?.EXPORT_FORMAT||'excel';
   syncEmailFormat(selectedGrid?.EMAIL_FORMAT);
@@ -1408,6 +1443,9 @@ function renderSchedule() {
   $('#gridEmailRecipients').value=selectedGrid?.EMAIL_RECIPIENTS||'';
   $('#gridEmailSubject').value=selectedGrid?.EMAIL_SUBJECT||'';
   $('#gridEmailBody').value=selectedGrid?.EMAIL_BODY||'';
+  savedMailFields=selectedGrid?JSON.stringify(mailFields()):'';
+  showMailConfig();
+  if(selectedGrid?.EMAIL_ENABLED)$('#scheduleSummary').textContent+=selectedGrid.EXPORT_ENABLED?' · Correo activo':' · Correo en pausa';
   renderExportStatus();
 }
 
@@ -1480,6 +1518,7 @@ async function requestGridAction(grid,action){
 for(const [button,action] of [['generateGridNow','generate'],['emailGridNow','email']]){
  $(`#${button}`).addEventListener('click',async()=>{
   if(manualGridBusy||!selectedGrid)return;
+  if(mailDirty())return toast('Guardá primero el correo y la programación de esta grilla.',true);
   const grid=selectedGrid;
   if(action==='email'&&!confirm('¿Enviar los últimos archivos generados de «'+grid.NAME+'» a '+grid.EMAIL_RECIPIENTS+'? Si ya se envió, recibirán otra copia.'))return;
   manualGridBusy=true;$('#generateGridNow').disabled=true;$('#emailGridNow').disabled=true;$('#saveSchedule').disabled=true;
@@ -1507,6 +1546,7 @@ for(const [button,action] of [['generateGridNow','generate'],['emailGridNow','em
 
 $('#downloadGridEmail').addEventListener('click',async()=>{
  if(manualGridBusy||!selectedGrid)return;
+  if(mailDirty())return toast('Guardá primero el correo y la programación de esta grilla.',true);
  const grid=selectedGrid;manualGridBusy=true;$('#downloadGridEmail').disabled=true;$('#generateGridNow').disabled=true;$('#emailGridNow').disabled=true;
  $('#manualGridStatus').textContent='Preparando correo con los adjuntos…';
  try{
@@ -1517,34 +1557,28 @@ $('#downloadGridEmail').addEventListener('click',async()=>{
  }catch(error){$('#manualGridStatus').textContent=error.message;toast(error.message,true);}
  finally{manualGridBusy=false;renderSchedule();}
 });
-$('#saveSchedule').addEventListener('click', async () => {
-
-  if (!selectedGrid) return;
-
-  const gridId = selectedGrid.ID_GRID;
-
-  $('#saveSchedule').disabled = true;
-
+$('#saveSchedule').addEventListener('click',saveSchedule);
+$('#saveGridMail').addEventListener('click',saveSchedule);
+async function saveSchedule(){
+  if(!selectedGrid||manualGridBusy||$('#saveSchedule').disabled)return;
+  const gridId=selectedGrid.ID_GRID;
+  const name=selectedGrid.NAME;
+  const payload={version:selectedGrid.VERSION,...mailFields(),grouping:$('#pdfGrouping').value};
+  $('#saveSchedule').disabled=true;
+  $('#gridSchedule').disabled=true;
   try {
-
-    const updated = await api(`/api/grids/${gridId}/schedule`, { method: 'PUT', body: JSON.stringify({
-
-      version: selectedGrid.VERSION, enabled: $('#exportEnabled').checked,
-      emailFormat: $('#gridEmailFormat').value,
-
-      format: $('#exportFormat').value, grouping: $('#pdfGrouping').value, time: $('#exportTime').value, path: $('#exportPath').value.trim(), emailEnabled:$('#gridEmailEnabled').checked,emailRecipients:$('#gridEmailRecipients').value,emailSubject:$('#gridEmailSubject').value,emailBody:$('#gridEmailBody').value
-
-    }) });
-
+    const updated=await api('/api/grids/'+gridId+'/schedule',{method:'PUT',body:JSON.stringify(payload)});
     if (selectedGrid?.ID_GRID === gridId) { selectedGrid = updated; $('#manualGroup').value=updated.PDF_GROUPING||'none'; renderSchedule(); renderGridState(); }
 
-    toast('Programación guardada.');
+    toast('Correo y programación guardados para «'+name+'».');
 
   } catch (error) { toast(error.message, true); }
 
-  finally { $('#saveSchedule').disabled = false; }
-
-});
+  finally {
+    $('#saveSchedule').disabled=false;
+    $('#gridSchedule').disabled=!selectedGrid||selectedGrid.canManage===false;
+  }
+}
 
 $('#viewCompany').addEventListener('change', event => {
 
