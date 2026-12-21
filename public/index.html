@@ -103,7 +103,7 @@
         </div>
         <details id="stockTabPanel" class="grid-section hidden">
           <summary>Solapas del Excel <span id="stockTabCount"></span></summary>
-          <p>MÓDULOS y SUELTOS son las solapas fijas. Para mover módulos regulares o accionados, marcalos y elegí «Asignar a solapa…». Podés crear una solapa en ese momento. Si filtraste por Accionados solo para seleccionarlos, volvé a Todos antes de guardar la grilla. Creá una solapa y elegila debajo del tipo de producto en la tabla. Para mover un talle individual, abrí «Ver por talle». En Excel y PDF, el fondo resaltado identifica sueltos con un módulo accionado de la misma marca, modelo y color.</p>
+          <p>Los módulos confirmados como accionados van a ACCIONADO. Los demás van a MÓDULOS o SUELTOS. Las asignaciones manuales tienen prioridad. Para mover módulos regulares o accionados, marcalos y elegí «Asignar a solapa…». Podés crear una solapa en ese momento. Si filtraste por Accionados solo para seleccionarlos, volvé a Todos antes de guardar la grilla. Creá una solapa y elegila debajo del tipo de producto en la tabla. Para mover un talle individual, abrí «Ver por talle». En Excel y PDF, el fondo resaltado identifica sueltos con un módulo accionado de la misma marca, modelo y color.</p>
           <div class="grid-controls">
             <label>Nombre<input id="tabName" maxlength="31" placeholder="Ej. Lanzamientos"></label>
             <label>Tipo de producto<select id="tabType"><option value="MODULOS">Módulos (regulares y accionados)</option><option value="SUELTOS">Sueltos</option></select></label>
@@ -205,7 +205,7 @@
             <button id="saveSchedule" type="button" class="secondary">Guardar programación</button>
           </div>
           <p>El PDF respeta el orden guardado en la grilla. Cada grupo empieza en una página nueva. Grupo y subgrupo requieren esos datos en el TXT de stock. El Excel conserva sus solapas.</p>
-          <p id="scheduleHelp">Indicá la carpeta de destino. El PDF y el Excel se guardan con fecha y hora de Argentina. Cada generación conserva los archivos anteriores.</p>
+          <p id="scheduleHelp">Indicá la carpeta de destino. La programación reemplaza el PDF y el Excel elegidos con nombres fijos. Generar ahora conserva una copia con fecha y hora de Argentina. Los adjuntos mantienen el nombre del archivo generado.</p>
           <section class="excel-stock-options"><h4>Enviar por correo después de generar</h4>
           <label><input id="gridEmailEnabled" type="checkbox"> Enviar automáticamente los archivos elegidos</label>
           <div class="grid-controls">

@@ -21,6 +21,19 @@ test('ACCIONADO se omite sin productos y resumen y pedido conservan referencias 
     }));
     if (rows.length) assert.match(loaded.getWorksheet('PEDIDO').getCell('A2').formula, /CONSOLIDADO/);
   }
+  const confirmed={...row,COD_ALFA:'ACT',WEB_CLASSIFICATION:'ACCIONADO'};
+  const mixed=await buildWorkbook(company,[{...row,POSSIBLE_ACTIONED:true},confirmed],['model','hideStockActioned']);
+  const exported=await new ExcelJS.Workbook().xlsx.load(await mixed.xlsx.writeBuffer());
+  assert.equal(exported.getWorksheet('MODULOS').getCell('L3').value,row.COD_ALFA);
+  assert.equal(exported.getWorksheet('ACCIONADO').getCell('L3').value,'ACT');
+  assert.equal(exported.getWorksheet('ACCIONADO').getCell('N3').value,null);
+  assert.equal(exported.getWorksheet('MODULOS').getCell('N3').value,5);
+  assert.match(exported.getWorksheet('RESUMEN').getCell('G7').formula,/ACCIONADO/);
+  assert.match(exported.getWorksheet('CONSOLIDADO').getCell('C2').formula,/ACCIONADO/);
+  const split=require('../public/js/stock-tabs').split;
+  const manual=split([confirmed,{...confirmed,COD_ALFA:'NEW'}],[
+    {name:'Accionado',type:'MODULOS',codes:[]},{name:'Ofertas',type:'MODULOS',codes:['ACT']}]);
+  assert.deepEqual(manual.map(t=>[t.name,t.rows.map(r=>r.COD_ALFA)]),[['Accionado',['NEW']],['Ofertas',['ACT']]]);
   const populated = await buildWorkbook(company, [{ ...row, WEB_CLASSIFICATION: 'ACCIONADO' }],undefined,[{name:'ACCIONADO',type:'MODULOS',codes:[row.COD_ALFA]}]);
   assert.ok(populated.getWorksheet('ACCIONADO'));
   assert.equal(Boolean(populated.getWorksheet('RESUMEN').getRow(6).hidden), false);

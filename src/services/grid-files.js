@@ -38,12 +38,13 @@ function files(grid){
   ];
 }
 async function generate(company,grid,data,now=new Date()){
+  // Una fecha nula identifica la salida fija de la programación.
   grid.EXPORT_FILE_AT=now;
   const targets=files(grid);
   const columns=grid.rules.excelColumns;
   for(const target of targets){
     if(/\.xlsx$/i.test(target)){
-      await require('./excel-service').replaceSharedExcel({...company,EXCEL_PATH:target},data,columns,grid.rules.stockTabs,true,grid.rules.stockOrder);
+      await require('./excel-service').replaceSharedExcel({...company,EXCEL_PATH:target},data,columns,grid.rules.stockTabs,now!==null,grid.rules.stockOrder);
       continue;
     }
     const buffer=await require('./stock-pdf').buildStockPdf(company,data,grid.NAME,columns,grid.PDF_GROUPING,grid.rules.pdfPalette,grid.rules.stockOrder,grid.rules.pdfHiddenStock);
@@ -51,7 +52,8 @@ async function generate(company,grid,data,now=new Date()){
     const temp=target+'.'+randomUUID()+'.tmp';
     try{
       await fs.writeFile(temp,buffer);
-      await fs.copyFile(temp,target,fs.constants.COPYFILE_EXCL);
+      if(now===null)await fs.rename(temp,target);
+      else await fs.copyFile(temp,target,fs.constants.COPYFILE_EXCL);
     }finally{await fs.rm(temp,{force:true});}
   }
 }

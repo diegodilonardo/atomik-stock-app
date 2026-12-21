@@ -84,7 +84,7 @@ async function runScheduledExports(now = new Date()) {
           await require("./grid-permissions").verifySchedule(pool,grid);
           await refreshExportPath(pool,grid);
           const { data } = await queryStock(company, grid.rules);
-          await generate(company,grid,data);
+          await generate(company,grid,data,null);
         } catch (failure) { error = String(failure.message).slice(0, 2000); }
         const finished=await pool.request().input('id', sql.Int, grid.ID_GRID).input('fileAt',sql.DateTimeOffset,error?null:grid.EXPORT_FILE_AT).input('error', sql.NVarChar(2000), error)
           .query(`UPDATE dbo.STOCK_GRIDS SET EXPORT_STATUS=CASE WHEN @error IS NULL THEN 'SUCCESS' ELSE 'ERROR' END,

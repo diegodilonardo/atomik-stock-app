@@ -1613,11 +1613,13 @@ function syncTabDownload(){
     ?JSON.stringify({stockTabs,stockOrder,excludedCodes:[...excludedCodes]}):'';
 }
 function tabPicker(type,codes){
-  if(type==='ACCIONADO')type='MODULOS';
+
   if(!canExclude())return '';
   return `<div class="stock-tab-slot" data-type="${escapeHtml(type)}" data-codes="${escapeHtml(JSON.stringify(codes))}">${tabOptions(type,codes)}</div>`;
 }
 function tabOptions(type,codes){
+  const habitual=type;
+  if(type==='ACCIONADO')type='MODULOS';
   if(!stockTabs.some(t=>t.type===type))return '';
   const unique=[...new Set(codes)];
   const current=new Set(unique.map(code=>stockTabs.findIndex(t=>t.type===type&&t.codes.includes(code))));
@@ -1625,7 +1627,7 @@ function tabOptions(type,codes){
     `<option value="${i}" ${current.size===1&&current.has(i)?'selected':''}>${escapeHtml(tab.name)}</option>`:'').join('');
   return `<select class="stock-tab-select" aria-label="Solapa del Excel" data-codes="${escapeHtml(JSON.stringify(unique))}">
     ${current.size>1?'<option disabled selected>Varias solapas</option>':''}
-    <option value="-1">Habitual · ${escapeHtml(type)}</option>${options}</select>`;
+    <option value="-1">Habitual · ${escapeHtml(habitual)}</option>${options}</select>`;
 }
 function refreshTabControls(){
   renderStockTabs();
@@ -1667,7 +1669,7 @@ $('#bulkTab').addEventListener('change',event=>{
     return toast('Seleccioná solo productos del tipo de la solapa.',true);
   const count=selectedProducts.size;
   assignTab(selectedProducts,index);
-  const destination=index<0?'MÓDULOS':stockTabs[index].name;
+  const destination=index<0?'su solapa habitual':stockTabs[index].name;
   toast(count+' producto(s) en «'+destination+'». Guardá la grilla para conservar la asignación.');
   selectedProducts.clear();
   updateSelection();
@@ -1688,7 +1690,7 @@ function renderStockTabs(){
   list.replaceChildren();
   bulk.replaceChildren(new Option('Asignar a solapa…',''),new Option('+ Crear solapa y asignar…','new'));
   bulk.disabled=!selectedProducts.size||[...selectedProducts].some(code=>selectionTypes.get(code)==='SUELTOS');
-  if(stockTabs.some(tab=>tab.type==='MODULOS'))bulk.add(new Option('Volver a MÓDULOS','-1'));
+  if(stockTabs.some(tab=>tab.type==='MODULOS'))bulk.add(new Option('Volver a solapa habitual','-1'));
   bulk.classList.toggle('hidden',!canExclude());
   stockTabs.forEach((tab,i)=>{
     if(tab.type==='MODULOS')bulk.add(new Option(tab.name,String(i)));

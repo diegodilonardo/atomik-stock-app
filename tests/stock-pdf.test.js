@@ -69,7 +69,15 @@ test('agrupación opcional por grilla y envío conjunto sin SMTP real',async t=>
   }
   assert.throws(()=>require('../src/services/grid-files').emailFormat('pdf','both'),{status:400});
   await generate({...company,SOURCE_FILE:'test'},grid,rows,new Date('2026-12-18T02:00:00Z'));
-  assert.deepEqual((await fs.readdir(dir)).sort(),['wake - 2026-12-17 22-00-00.pdf','wake - 2026-12-17 22-17-04.pdf','wake - 2026-12-17 22-17-04.xlsx','wake - 2026-12-17 23-00-00.pdf','wake - 2026-12-17 23-00-00.xlsx']);
+  const manualFiles=await fs.readdir(dir);
+  for(let run=0;run<2;run++){
+    await generate({...company,SOURCE_FILE:'test'},grid,rows,null);
+    assert.equal(grid.EXPORT_FILE_AT,null);
+    assert.deepEqual(require('../src/services/grid-email').content(company,grid).attachments.map(a=>a.filename),['wake.xlsx','wake.pdf']);
+    for(const target of files(grid))assert.ok((await fs.stat(target)).size>100);
+  }
+  assert.deepEqual((await fs.readdir(dir)).sort(),[...manualFiles,'wake.pdf','wake.xlsx'].sort());
+  assert.deepEqual(manualFiles.sort(),['wake - 2026-12-17 22-00-00.pdf','wake - 2026-12-17 22-17-04.pdf','wake - 2026-12-17 22-17-04.xlsx','wake - 2026-12-17 23-00-00.pdf','wake - 2026-12-17 23-00-00.xlsx']);
 });
 test('detalle del módulo ordena talles y conserva los pares de cada uno',()=>{
   const {moduleSizes}=require('../src/services/stock-pdf');

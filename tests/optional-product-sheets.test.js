@@ -15,7 +15,7 @@ test('solo exporta solapas con productos y ajusta resumen y referencias en todas
     const book = await buildWorkbook(company, rows, ['model', 'public', 'license']);
     const loaded = new ExcelJS.Workbook();
     await loaded.xlsx.load(await book.xlsx.writeBuffer());
-    const absent = names.filter((name, i) => i===0?!(mask&3):i===1||!(mask&4));
+    const absent = names.filter((name, i) => !(mask & (1 << i)));
     names.forEach((name, i) => {
       assert.equal(Boolean(loaded.getWorksheet(name)), !absent.includes(name));
       assert.equal(Boolean(loaded.getWorksheet('RESUMEN').getRow(i + 6).hidden), absent.includes(name));

@@ -23,7 +23,7 @@ function attachments(grid){
  const {files,emailFormat}=require('./grid-files');
  const format=emailFormat(grid.EXPORT_FORMAT,grid.EMAIL_FORMAT);
  return files({...grid,EXPORT_FORMAT:format}).map(file=>({
-  filename:grid.EXPORT_FILE_AT?path.win32.basename(file):require('./grid-files').attachmentName(file,grid.EXPORT_FINISHED_AT),path:file,
+  filename:path.win32.basename(file),path:file,
   contentType:file.endsWith('.pdf')?'application/pdf':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
  }));
 }

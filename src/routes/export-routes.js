@@ -7,6 +7,7 @@ const { withCompanyLock } = require('../services/daily-job');
 const { normalizeRules, queryStock } = require('../services/stock-rules');
 const { getGrid } = require('../services/grid-service');
 
+const { attachmentName } = require('../services/grid-files');
 const router = express.Router();
 
 router.get('/simple', readSimpleExport);
@@ -34,7 +35,7 @@ async function readGridExport(req, res, next) {
       const buffer=await require('../services/stock-pdf').buildStockPdf(req.company,data,grid.NAME,rules.excelColumns,req.query.grouping??grid.PDF_GROUPING,rules.pdfPalette,rules.stockOrder,rules.pdfHiddenStock);
       const filename=grid.NAME.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_')+'.pdf';
       res.setHeader('Content-Type','application/pdf');
-      res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(filename));
+      res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(attachmentName(filename,new Date())));
       return res.send(buffer);
     }
     const workbook = await buildWorkbook(req.company, data, rules.excelColumns, rules.stockTabs, rules.stockOrder);
@@ -42,7 +43,7 @@ async function readGridExport(req, res, next) {
       : path.win32.basename(req.company.EXCEL_PATH || `Stock-${req.company.CODIGO}.xlsx`);
     const buffer = await workbook.xlsx.writeBuffer();
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`);
+    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(attachmentName(filename,new Date()))}`);
     res.send(Buffer.from(buffer));
   } catch (error) { next(error); }
 }
