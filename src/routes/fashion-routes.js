@@ -23,7 +23,7 @@ router.get('/master', async (req, res, next) => {
   try { const master = await loadMaster(false, req.company); res.json({ ...master, products:await priceFashionProducts(master.products,req.company) }); } catch (error) { next(error); }
 });
 router.post('/refresh', requireRole('ADMIN'), async (req, res, next) => {
-  try { const master = await loadMaster(true, req.company); res.json({ ...master, products:await priceFashionProducts(master.products,req.company) }); } catch (error) { next(error); }
+  try { const master = await loadMaster('manual', req.company); res.json({ ...master, products:await priceFashionProducts(master.products,req.company) }); } catch (error) { next(error); }
 });
 router.get('/grids', async (req, res, next) => {
   try {

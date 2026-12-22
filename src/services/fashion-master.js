@@ -50,6 +50,10 @@ async function loadMaster(refresh = false, companyCode = '0') {
   const cached = cachedByCompany.get(key);
   // Serve the last valid snapshot while the scheduled refresh is running.
   if (!refresh && cached) return cached;
+  // A manual request must read the FTP file after the click, even during cron.
+  if (refresh === 'manual' && pendingByCompany.has(key)) {
+    await pendingByCompany.get(key).catch(() => {});
+  }
   if (pendingByCompany.has(key)) return pendingByCompany.get(key);
   const pending = (async () => {
     const client = new Client(30000);

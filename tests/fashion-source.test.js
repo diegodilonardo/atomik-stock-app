@@ -40,6 +40,18 @@ test('caché y descargas de moda se mantienen separadas por empresa', async () =
     assert.equal(await loadMaster(false,'TEST_A'),a);assert.equal(await loadMaster(false,'TEST_B'),b);
     assert.equal(calls.length,2);
     await loadMaster(true,'TEST_A');assert.equal(calls.length,3);
+    let price=100;
+    Client.prototype.downloadTo=async destination=>{
+      const file=data('AAA');
+      file.write(String(price),file.readUInt16LE(8)+1+6*12,'ascii');
+      price=200;
+      destination.end(file);
+    };
+    const cron=loadMaster(true,'TEST_A');
+    const manual=loadMaster('manual','TEST_A');
+    assert.equal((await cron).products[0].PRECIO,100);
+    assert.equal((await manual).products[0].PRECIO,200);
+    assert.equal((await loadMaster(false,'TEST_A')).products[0].PRECIO,200);
     assert.equal(await loadMaster(false,'TEST_B'),b);
   } finally {
     Object.assign(Client.prototype,original);

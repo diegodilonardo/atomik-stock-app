@@ -474,7 +474,23 @@
     if(!current || !confirm(`¿Anular la grilla “${current.name}”?`)) return;
     run(async()=>{await request('fashion/grids/'+current.id,{method:'DELETE',body:JSON.stringify({version:current.version})});grids=grids.filter(g=>g.id!==current.id);openGrid(null);gridOptions();status('Grilla anulada.');});
   };
-  $('refresh').onclick=()=>run(async()=>{status('Actualizando maestro desde FTP…');const data=await (await request('fashion/refresh',{method:'POST'})).json();products=data.products;masterOptions();status(`Maestro actualizado: ${products.length} productos. Las asignaciones se conservaron.`);missingButton.hidden=![...assignments.keys()].some(id=>!products.some(p=>p.id===id));});
+  let refreshVersion=0;
+  $('refresh').onclick=()=>run(async()=>{
+    refreshVersion++;
+    status('Actualizando maestro desde FTP…');
+    const data=await (await request('fashion/refresh',{method:'POST',cache:'no-store'})).json();
+    const previous=new Map(products.map(p=>[p.id,p]));
+    let changed=0;
+    for(const p of data.products){
+      const old=previous.get(p.id);
+      if(old && (old.PRICE_WHOLESALE!==p.PRICE_WHOLESALE || old.PRICE_PUBLIC!==p.PRICE_PUBLIC)) changed++;
+    }
+    products=data.products;
+    masterOptions();
+    const ids=new Set(products.map(p=>p.id));
+    missingButton.hidden=![...assignments.keys()].some(id=>!ids.has(id));
+    status(`Maestro actualizado desde FTP. Productos con cambios de precio en el maestro: ${changed}. Las asignaciones se conservaron.`);
+  });
   $('export').onclick=()=>run(async()=>{
     window.scrollTo({top:0,behavior:'smooth'});status('Preparando Excel e imágenes… Mantené esta página abierta.');
     const started=performance.now();
@@ -520,8 +536,9 @@
     if(automaticMasterRefresh||busy||document.hidden||$('workspace').hidden)return;
     automaticMasterRefresh=true;
     try{
-      const data=await(await request('fashion/master')).json();
-      if(busy)return;
+      const version=refreshVersion;
+      const data=await(await request('fashion/master',{cache:'no-store'})).json();
+      if(busy || version!==refreshVersion)return;
       products=data.products;
       masterOptions();
       missingButton.hidden=![...assignments.keys()].some(id=>!products.some(p=>p.id===id));
