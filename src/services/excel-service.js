@@ -62,7 +62,7 @@ function configureSheet(sheet, title, tableName, rows, isModule, includeDiscount
     headerRow: true,
     totalsRow: false,
     style: { theme: 'TableStyleLight15', showRowStripes: true },
-    columns: headers.map((name) => ({ name })),
+    columns: headers.map((name) => ({ name, filterButton: true })),
     rows: tableRows
   });
 

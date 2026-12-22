@@ -23,6 +23,12 @@ for(const list of [false,true])test('solapas de stock con sueltos '+(list?'en li
   const book=await buildWorkbook({ID_EMPRESA:1,NOMBRE:'Test',PUBLIC_PRICE_FACTOR:2},
     rows,['model','brand','hideStockModules',...(list?['singlesList']:[])],tabs);
   const loaded=await new ExcelJS.Workbook().xlsx.load(await book.xlsx.writeBuffer());
+  for(const name of ['Invierno','MODULOS',...(list?["Kids' azul",'SUELTOS']:[])]){
+    const sheet=loaded.getWorksheet(name);
+    assert.equal(sheet.sheetProtection.autoFilter,true);
+    assert.equal(sheet.getTables().length,1);
+    assert.ok(sheet.getTables()[0].table.columns.every(column=>column.filterButton));
+  }
   assert.deepEqual(loaded.worksheets.map(s=>s.name),["Kids' azul",'Invierno','MODULOS','SUELTOS','RESUMEN','PEDIDO','CONSOLIDADO']);
   const summary=loaded.getWorksheet('RESUMEN'),c=loaded.getWorksheet('CONSOLIDADO');
   assert.equal(summary.getCell('G10').formula,'SUM(G6:G9)');

@@ -10,8 +10,10 @@ test('seleccion de columnas conserva formulas, bloqueos y pedidos en todas las s
  const original=await buildWorkbook(company,rows);
  const book=await buildWorkbook({...company,IMAGE_DIRECTORY:'Z:\\inexistente'},rows,['model','color','base','brand','license']);
  const loaded=new ExcelJS.Workbook();await loaded.xlsx.load(await book.xlsx.writeBuffer());
- for(const name of ['MODULOS','SUELTOS']){
+ for(const name of ['MODULOS','ACCIONADO','SUELTOS']){
   const sheet=loaded.getWorksheet(name);
+  assert.equal(sheet.sheetProtection.autoFilter,true);
+  if(name!=='SUELTOS')assert.equal(sheet.getTable(name==='ACCIONADO'?'FUERA_DE_LINEA':name).table.columns[2].filterButton,true);
   assert.equal(sheet.getColumn(2).hidden,true);assert.equal(sheet.getColumn(4).hidden,false);
   assert.equal(sheet.getImages().length,0);
   for(const label of ['PRECIO BASE','MARCA','LICENCIA']) assert.ok(sheet.getRow(2).values.includes(label));
