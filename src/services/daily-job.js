@@ -18,7 +18,9 @@ async function withCompanyLock(companyId, work) {
     const result = await connection.request().input('resource', sql.NVarChar(255), resource)
       .query(`DECLARE @result INT; EXEC @result=sys.sp_getapplock @Resource=@resource,
         @LockMode='Exclusive',@LockOwner='Session',@LockTimeout=0; SELECT @result AS RESULT;`);
-    if (result.recordset[0].RESULT < 0) throw new Error('Ya hay una actualizacion o exportacion en curso para esta empresa');
+    const code=result.recordset[0].RESULT;
+    if(code===-1)throw Object.assign(new Error('Ya hay una actualización o exportación en curso para esta empresa.'),{status:423});
+    if(code<0)throw new Error('No se pudo obtener el bloqueo de la empresa.');
     locked = true;
     return await work();
   } finally {

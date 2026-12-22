@@ -29,6 +29,7 @@ const pickers = {
 pickers.level.setOptions(['950', '900']);
 
 let selectedGrid = null;
+let savingSchedule=false;
 const excludedCodes=new Set();
 let stockTabs=[];
 function canExclude(){
@@ -252,7 +253,7 @@ async function api(url, options = {}) {
 
   const data = response.status === 204 ? null : await response.json();
 
-  if (!response.ok) throw new Error(data?.error || 'No se pudo completar la operación');
+  if (!response.ok) throw Object.assign(new Error(data?.error || 'No se pudo completar la operación'),{status:response.status});
 
   return data;
 
@@ -1167,7 +1168,7 @@ function renderGridState() {
   }).join('') : '<span>Todos los productos</span>') : '';
 
 
-  $('#gridSchedule').disabled = !manageable;
+  $('#gridSchedule').disabled = savingSchedule || !manageable;
 
   $('#updateGrid').disabled = !manageable;
 
@@ -1451,7 +1452,7 @@ function renderSchedule() {
 
 function renderExportStatus(){
   $('#downloadGridEmail').disabled=manualGridBusy||selectedGrid?.EXPORT_STATUS!=='SUCCESS';
-  $('#generateGridNow').disabled=manualGridBusy||!selectedGrid?.EXPORT_PATH;
+  $('#generateGridNow').disabled=manualGridBusy||selectedGrid?.EXPORT_STATUS==='RUNNING'||!selectedGrid?.EXPORT_PATH;
   $('#emailGridNow').disabled=manualGridBusy||selectedGrid?.EXPORT_STATUS!=='SUCCESS'||!selectedGrid?.EMAIL_RECIPIENTS;
   $('#gridEmailStatus').textContent=selectedGrid?.EMAIL_STATUS==='SENT'?'Último correo aceptado por el servidor: '+dateTime(selectedGrid.EMAIL_SENT_AT):selectedGrid?.EMAIL_STATUS==='ERROR'?'Exportación generada. Correo no confirmado: '+selectedGrid.EMAIL_ERROR:'El envío usa el SMTP de esta empresa y los destinatarios guardados. El envío automático requiere exportación diaria activa.';
 
@@ -1472,7 +1473,7 @@ function renderExportStatus(){
 let checkingSchedule=false;
 async function refreshScheduleStatus(){
   const grid=selectedGrid;
-  if(checkingSchedule||manualGridBusy||document.hidden||!grid?.EXPORT_ENABLED||!$('#schedulePanel').open)return;
+  if(checkingSchedule||manualGridBusy||document.hidden||!grid||(!grid.EXPORT_ENABLED&&grid.EXPORT_STATUS!=='RUNNING')||!$('#schedulePanel').open)return;
   checkingSchedule=true;
   try{
     const latest=await api('/api/grids/'+grid.ID_GRID);
@@ -1534,13 +1535,13 @@ for(const [button,action] of [['generateGridNow','generate'],['emailGridNow','em
   const timer=setInterval(progress,1000);
   try{
    const result=await requestGridAction(grid,action);
-   if(selectedGrid?.ID_GRID===grid.ID_GRID){selectedGrid=result.grid;renderSchedule();$('#manualGridStatus').textContent=result.message;}
+   if(selectedGrid?.ID_GRID===grid.ID_GRID){selectedGrid=result.grid;renderExportStatus();$('#manualGridStatus').textContent=result.message;}
    toast(result.message,!result.ok);
   }catch(error){
    const message=action==='email'?'No se pudo confirmar el envío. Revisá su estado y recepción antes de reintentar. '+error.message:error.message;
    if(selectedGrid?.ID_GRID===grid.ID_GRID)$('#manualGridStatus').textContent=message;
    toast(message,true);
-  }finally{clearInterval(timer);manualGridBusy=false;$('#saveSchedule').disabled=false;renderSchedule();}
+  }finally{clearInterval(timer);manualGridBusy=false;$('#saveSchedule').disabled=false;renderExportStatus();}
  });
 }
 
@@ -1555,19 +1556,37 @@ $('#downloadGridEmail').addEventListener('click',async()=>{
   const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Grilla-'+grid.ID_GRID+'.eml';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   $('#manualGridStatus').textContent='Correo descargado. Abrilo en tu cliente para revisarlo y enviarlo. No se envió desde la aplicación.';
  }catch(error){$('#manualGridStatus').textContent=error.message;toast(error.message,true);}
- finally{manualGridBusy=false;renderSchedule();}
+ finally{manualGridBusy=false;renderExportStatus();}
 });
 $('#saveSchedule').addEventListener('click',saveSchedule);
 $('#saveGridMail').addEventListener('click',saveSchedule);
+async function saveWhenAvailable(grid,payload){
+  const deadline=Date.now()+15*60*1000;
+  const body=JSON.stringify(payload);
+  while(selectedGrid===grid){
+    try{
+      return await api('/api/grids/'+grid.ID_GRID+'/schedule',{method:'PUT',body});
+    }catch(error){
+      // Only retry a refused lock. A lost response may already have committed.
+      if(error.status!==423)throw error;
+      if(Date.now()>=deadline)throw new Error('La empresa sigue ocupada. Tus cambios siguen en pantalla. Volvé a guardar.');
+      if(selectedGrid!==grid)break;
+      $('#mailConfigStatus').textContent='Esperando que termine la operación de «'+grid.NAME+'». Se reintentará el guardado automáticamente. Mantené esta página abierta.';
+      await new Promise(resolve=>setTimeout(resolve,5000));
+    }
+  }
+  throw new Error('Se canceló el guardado pendiente al cambiar de grilla.');
+}
 async function saveSchedule(){
-  if(!selectedGrid||manualGridBusy||$('#saveSchedule').disabled)return;
+  if(!selectedGrid||manualGridBusy||savingSchedule||$('#saveSchedule').disabled)return;
   const gridId=selectedGrid.ID_GRID;
   const name=selectedGrid.NAME;
   const payload={version:selectedGrid.VERSION,...mailFields(),grouping:$('#pdfGrouping').value};
   $('#saveSchedule').disabled=true;
+  savingSchedule=true;
   $('#gridSchedule').disabled=true;
   try {
-    const updated=await api('/api/grids/'+gridId+'/schedule',{method:'PUT',body:JSON.stringify(payload)});
+    const updated=await saveWhenAvailable(selectedGrid,payload);
     if (selectedGrid?.ID_GRID === gridId) { selectedGrid = updated; $('#manualGroup').value=updated.PDF_GROUPING||'none'; renderSchedule(); renderGridState(); }
 
     toast('Correo y programación guardados para «'+name+'».');
@@ -1576,7 +1595,9 @@ async function saveSchedule(){
 
   finally {
     $('#saveSchedule').disabled=false;
+    savingSchedule=false;
     $('#gridSchedule').disabled=!selectedGrid||selectedGrid.canManage===false;
+    showMailConfig();
   }
 }
 
