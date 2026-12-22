@@ -1,3 +1,4 @@
+const { optimizeExcelImage } = require('./excel-image-optimizer');
 const ExcelJS = require('exceljs');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -44,7 +45,8 @@ async function buildSimpleStock(company, rows) {
     if (!filename) continue;
     if (!images.has(filename)) {
       const buffer = await fs.readFile(path.join(company.IMAGE_DIRECTORY, filename));
-      images.set(filename, { id: book.addImage({ buffer, extension: /\.png$/i.test(filename) ? 'png' : 'jpeg' }), dimensions: imageSize(buffer) });
+      const embedded = await optimizeExcelImage(buffer, /\.png$/i.test(filename) ? 'png' : 'jpeg');
+      images.set(filename, { id: book.addImage(embedded), dimensions: imageSize(buffer) });
     }
     const { id, dimensions } = images.get(filename);
     const cellWidth = 117, cellHeight = 88, padding = 12;

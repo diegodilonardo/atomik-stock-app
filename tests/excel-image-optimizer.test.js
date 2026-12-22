@@ -8,7 +8,7 @@ test('reduce fotos grandes sin deformar, no agranda pequeñas y conserva transpa
   const result = await optimizeExcelImage(source,'jpeg');
   const meta = await sharp(result.buffer).metadata();
   assert.ok(result.buffer.length < source.length);
-  assert.equal(meta.width,480);assert.equal(meta.height,240);
+  assert.equal(meta.width,320);assert.equal(meta.height,160);
   const small = await sharp({create:{width:30,height:15,channels:4,background:{r:10,g:80,b:120,alpha:0.5}}}).png().toBuffer();
   const output = await optimizeExcelImage(small,'png');
   const alpha = await sharp(output.buffer).metadata();

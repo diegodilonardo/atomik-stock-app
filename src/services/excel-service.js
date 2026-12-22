@@ -215,7 +215,7 @@ async function buildWorkbook(company, rows = null, excelColumns, stockTabs, stoc
   const imageCache=new Map();
   for(const tab of tabs){
     const sheet=workbook.getWorksheet(tab.name);
-    if(pictures)await embedProductImages(workbook,sheet,tab.photos,company.IMAGE_DIRECTORY,index,imageCache,company);
+    if(pictures)await embedProductImages(workbook,sheet,tab.photos,company.IMAGE_DIRECTORY,index,imageCache,company,{optimize:true});
     require('./excel-columns').applyColumns(workbook,excelColumns,{[tab.type]:tab.photos},sheet);
     if(tab.type==='SUELTOS'){
       for(const [i,product] of tab.photos.entries()){
