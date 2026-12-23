@@ -289,6 +289,19 @@
         <p id="companyFactorHelp" class="muted">Precio público = precio mayorista por par × coeficiente. Este valor se usa cuando no hay uno específico para la marca, licencia, rubro y tipo de producto.</p>
         <fieldset><legend>Coeficientes por lista, marca, licencia, rubro y tipo de producto</legend>
           <p class="muted">Prioridad: combinación de la lista, marca de la lista, combinación de Todas las listas, marca de Todas las listas y general de empresa. Los campos vacíos usan el siguiente respaldo. Los accionados usan el coeficiente de módulo (nivel 950). Cada coeficiente de lista se conserva al cambiar su versión y se aplica a sus grillas.</p>
+          <div id="factorFilters">
+            <label>Lista<select></select></label>
+            <label>Marca<select></select></label>
+            <label>Licencia<select></select></label>
+            <label>Rubro<select></select></label>
+            <label>Coeficientes<select id="factorState">
+              <option value="">Todos</option><option value="any">Con valor</option>
+              <option value="module">Módulo con valor</option><option value="single">Suelto con valor</option>
+              <option value="empty">Sin valores</option>
+            </select></label>
+            <button type="button" class="secondary" id="factorClear">Limpiar filtros</button>
+          </div>
+          <p id="factorCount" role="status"></p>
           <div class="table-wrap"><table><thead><tr><th>Lista</th><th>Marca</th><th>Licencia</th><th>Rubro</th><th>Módulo</th><th>Suelto</th></tr></thead><tbody id="companyPriceFactors"></tbody></table></div>
         </fieldset>
         <label>Días de historial<input id="companyRetention" type="number" min="1" max="3650" step="1" required></label>

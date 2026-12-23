@@ -104,3 +104,9 @@ tr.possible-actioned td{background:#fff3cd}tr.possible-actioned:hover td{backgro
 #stockTabList strong {flex:1;min-width:140px}
 #stockTabList button,.stock-tab-select,#bulkTab {font:inherit;font-size:12px;padding:6px 9px;border:1px solid var(--line);border-radius:7px}
 .stock-tab-select,#bulkTab {display:block;max-width:155px;margin:5px auto;background:white;color:var(--ink)}
+
+#factorFilters { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); align-items:end; gap:10px; margin:16px 0 8px; }
+#factorFilters label { display:grid; gap:5px; min-width:0; }
+#factorFilters select, #factorFilters button { width:100%; min-width:0; min-height:40px; }
+#factorCount { font-size:13px; margin:8px 0; }
+#companyPriceFactors tr[hidden] { display:none; }

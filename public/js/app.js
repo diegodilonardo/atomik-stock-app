@@ -1077,6 +1077,7 @@ $('#companyButton').addEventListener('click', async () => {
 
     }).join('')}</tr>`).join('') || '<tr><td colspan="6">Importá el stock para obtener las combinaciones de la empresa.</td></tr>';
 
+    setupFactorFilters();
     $('#companyRetention').value = data.RETENTION_DAYS;
 
     $('#companyError').textContent = data.fashionWarning || '';
@@ -1090,6 +1091,41 @@ $('#companyButton').addEventListener('click', async () => {
 $('#closeCompany').addEventListener('click', () => $('#companyModal').classList.add('hidden'));
 
 $('#companyModal').addEventListener('click', event => { if (event.target === $('#companyModal')) $('#companyModal').classList.add('hidden'); });
+
+function setupFactorFilters() {
+  const body = $('#companyPriceFactors');
+  const filters = Array.from($('#factorFilters').querySelectorAll('select:not(#factorState)'));
+  const state = $('#factorState');
+  const rows = Array.from(body.rows).filter(row => row.cells.length === 6).map(row => ({
+    row, labels: Array.from(row.cells).slice(0,4).map(cell => cell.textContent),
+    inputs: row.querySelectorAll('.company-price-factor')
+  }));
+  filters.forEach((select,i) => {
+    const values = [...new Set(rows.map(entry => entry.labels[i]))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true}));
+    select.replaceChildren(new Option('Sin filtro',''), ...values.map(value =>
+      new Option(['Todas','Todos'].includes(value) ? value+' (general)' : value,value)));
+  });
+  function apply() {
+    const chosen = filters.map(select => select.value);
+    let count = 0;
+    for (const {row,labels,inputs} of rows) {
+      const moduleSet = inputs[0].value !== '', singleSet = inputs[1].value !== '';
+      const matches = {any:moduleSet || singleSet, module:moduleSet, single:singleSet, empty:!moduleSet && !singleSet};
+      row.hidden = chosen.some((v,i)=>v && v!==labels[i]) || Boolean(state.value && !matches[state.value]);
+      if (!row.hidden) count++;
+    }
+    $('#factorCount').textContent = count+' de '+rows.length+' combinaciones visibles. Al guardar se incluyen también las filas ocultas.';
+    body.closest('.table-wrap').scrollTop = 0;
+  }
+  function clear() {
+    for (const select of [...filters,state]) select.value = '';
+    apply();
+  }
+  $('#factorFilters').onchange = apply;
+  $('#factorClear').onclick = clear;
+  for (const {inputs} of rows) for (const input of inputs) input.oninvalid = clear;
+  clear();
+}
 
 $('#companyForm').addEventListener('submit', async event => {
 
