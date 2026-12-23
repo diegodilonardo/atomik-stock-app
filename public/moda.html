@@ -121,12 +121,20 @@
   <section class="panel">
     <div class="fashion-actions"><div id="counts" role="group" aria-label="Ver productos de la grilla"></div><label class="fashion-table-search">Buscar en esta vista<input id="tableSearch" type="search" placeholder="Modelo, color, talle o código" aria-describedby="tableSearchHelp"></label><button id="clearTableSearch" type="button" class="secondary">Limpiar búsqueda</button><small id="tableSearchHelp">Podés combinar palabras. La búsqueda se aplica a todas las páginas de la vista actual.</small><div class="fashion-view-filters">
 <label>Modelo<div id="viewModel"></div></label><label>Año<div id="viewYear"></div></label><label>Temporada<div id="viewSeason"></div></label><label>Color<div id="viewColor"></div></label>
+<label>Licencia<div id="viewLicense"></div></label><label>Rubro<div id="viewRubro"></div></label>
 <label>Precio mayorista o público<select id="viewPrice"><option value="">Todos los precios</option><option value="missing">Precio = 0 o vacío</option></select></label>
 <button id="clearViewFilters" type="button" class="secondary">Limpiar filtros de esta vista</button></div><span id="checkedCount" role="status" aria-live="polite"></span>
       <button id="selectFiltered" type="button" class="secondary">Seleccionar todos los filtrados</button>
       <button id="clearSelection" type="button" class="secondary">Limpiar selección</button>
       <label>Asignar a<select id="category"><option>DISCIPLINA</option><option>HOMBRE</option><option>DAMA</option><option>KIDS</option><option>SUELTOS</option><option>ACCESORIOS</option></select></label>
       <button id="assign" class="secondary">Asignar seleccionados</button><button id="remove" class="secondary">Quitar de la grilla</button>
+    </div>
+    <div id="stockVisibility" hidden>
+      <strong>Stock en el Excel</strong>
+      <button type="button" class="secondary" id="showSelectedStock">Mostrar en seleccionados</button>
+      <button type="button" class="secondary" id="hideSelectedStock">Ocultar en seleccionados</button>
+      <span id="stockVisibilityCount" role="status"></span>
+      <small>Filtrá los asignados y seleccioná los resultados, o marcá cada fila en Stock. Al desmarcarla, la cantidad queda vacía en el Excel. Guardá la grilla para conservar los cambios.</small>
     </div>
     <p id="selectionViewHint" class="fashion-help" role="status" hidden></p>
     <p class="fashion-help">Precios mayorista y público por par. El pedido se ingresa en módulos: subtotal = precio mayorista por par × pares por módulo × módulos pedidos. Se admiten precios 0. Stock corresponde al valor informado en el maestro.</p>

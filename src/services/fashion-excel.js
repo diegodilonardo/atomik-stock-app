@@ -13,6 +13,10 @@ async function buildFashionWorkbook(company, selection, products) {
   if(!valid.items.length)throw Object.assign(new Error('Asigná productos antes de exportar la grilla.'),{status:400});
 
   const expanded=require('../../public/js/fashion-curves').materialize(valid,products);
+  const hiddenStock=new Set(valid.items.filter(item=>item.showStock===false).map(item=>item.id));
+  for(const curve of valid.curves){
+    if(curve.parts.some(part=>hiddenStock.has(part.id)))hiddenStock.add('virtual:'+curve.id);
+  }
   const categoryById=new Map(expanded.items.map(i=>[i.id,i.category]));
   const compare=valid.manualSort?.enabled?require('../../public/js/fashion-manual-sort').create(valid.manualSort,valid.tabs,p=>categoryById.get(p.id)):create(valid.sort);
   const byId = new Map(expanded.products.map(p => [p.id, p]));
@@ -49,7 +53,7 @@ async function buildFashionWorkbook(company, selection, products) {
     rows.forEach((product, i) => {
       const r = i + 3;
       const values = ['Sin imagen',product.COD_ANIO,product.DCOD_TEM,product.DMODC,product.DCOLORC,product.DTALLC || product.TALLC,
-        product.SEXO,product.EDAD,product.DISCIPLINA,product.PARES,product.PRICE_WHOLESALE,product.PRICE_PUBLIC,0,{ formula: `ROUND(L${r}*K${r}*N${r},2)`, result: 0 },product.CODIGO,product.COD_ALFA,product.STOCK ?? null,{ formula: `N${r}*K${r}`, result:0 }];
+        product.SEXO,product.EDAD,product.DISCIPLINA,product.PARES,product.PRICE_WHOLESALE,product.PRICE_PUBLIC,0,{ formula: `ROUND(L${r}*K${r}*N${r},2)`, result: 0 },product.CODIGO,product.COD_ALFA,hiddenStock.has(product.id)?null:product.STOCK ?? null,{ formula: `N${r}*K${r}`, result:0 }];
       sheet.getRow(r).height = 69;
       values.forEach((value, c) => {
         const cell = sheet.getCell(r, c + 2); cell.value = value;

@@ -136,14 +136,14 @@
     for (const id of Object.keys(extraFilters)) pickers[id].setValues([]);
   }
 
-  const viewFields={viewModel:'DMODC',viewYear:'COD_ANIO',viewSeason:'COD_TEM',viewColor:'DCOLORC'};
-  const viewPickers=Object.fromEntries(Object.entries(viewFields).map(([id,field])=>[id,new MultiSelect($(id),{viewModel:'Modelo',viewYear:'Año',viewSeason:'Temporada',viewColor:'Color'}[id],'Todos')]));
+  const viewFields={viewModel:'DMODC',viewYear:'COD_ANIO',viewSeason:'COD_TEM',viewColor:'DCOLORC',viewLicense:'LICENCIAS',viewRubro:'RUBRO'};
+  const viewPickers=Object.fromEntries(Object.keys(viewFields).map(id=>[id,new MultiSelect($(id),{viewModel:'Modelo',viewYear:'Año',viewSeason:'Temporada',viewColor:'Color',viewLicense:'Licencia',viewRubro:'Rubro'}[id],'Todos')]));
   function resetViewFilters(){for(const picker of Object.values(viewPickers))picker.setValues([]);$('viewPrice').value='';}
   function renderViewFilters(){
     const scope=$('scope').value;
     const base=products.filter(p=>scope==='assigned'?assignments.has(p.id):categories.includes(scope)?assignments.get(p.id)===scope:scope==='unassigned'?!assignments.has(p.id):true);
     for(const [id,field] of Object.entries(viewFields)){
-      viewPickers[id].display=v=>v||'Sin dato';
+      viewPickers[id].display=v=>v||(id==='viewLicense'?'Sin licencia':'Sin dato');
       viewPickers[id].setOptions([...new Set(base.map(p=>String(p[field]??'')))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true})));
     }
   }
@@ -172,7 +172,31 @@
       words.every(w => `${p.DMODC} ${p.DCOLORC} ${p.COD_ALFA} ${p.CODIGO}`.toLocaleLowerCase().includes(w)) &&
       (scope === 'all' || (scope === 'assigned' ? assignments.has(p.id) : scope === 'unassigned' ? !assignments.has(p.id) : assignments.get(p.id) === scope)));
   }
+  const hiddenStock=new Set();
+  function stockCell(p){
+    const amount=escape(p.STOCK??'Sin dato');
+    if(!admin||!assignments.has(p.id))return amount;
+    return `<label class="stock-choice"><input type="checkbox" data-stock-id="${escape(p.id)}" aria-label="Mostrar stock de ${escape(p.COD_ALFA)} en Excel" ${hiddenStock.has(p.id)?'':'checked'}> ${amount}</label>`;
+  }
+  function changeStock(ids,show){
+    if(!admin||busy)return;
+    for(const id of ids)if(assignments.has(id)){
+      if(show)hiddenStock.delete(id);else hiddenStock.add(id);
+    }
+    dirty=true;render();
+  }
+  $('showSelectedStock').onclick=()=>changeStock(checked,true);
+  $('hideSelectedStock').onclick=()=>changeStock(checked,false);
+  function renderStockControls(){
+    $('stockVisibility').hidden=!admin||!assignments.size;
+    const selectedCount=[...checked].filter(id=>assignments.has(id)).length;
+    const count=[...hiddenStock].filter(id=>assignments.has(id)).length;
+    $('showSelectedStock').disabled=$('hideSelectedStock').disabled=busy||!selectedCount;
+    const note=excludedColumns.has('stock')?' La columna está excluida.':!visibleColumns.has('stock')?' La columna está oculta.':'';
+    $('stockVisibilityCount').textContent=`${selectedCount} asignados seleccionados · ${count} de ${assignments.size} con stock oculto.${note}`;
+  }
   function render() {
+    renderStockControls();
     const missing=products.filter(p=>p.PRICE_ISSUE&&assignments.has(p.id)).length;
     $('priceWarning').hidden=!missing;
     $('priceWarning').textContent=missing?`PRODBASE · ${missing} productos asignados sin precio válido. Se exportarán a $0. Usá el filtro de precios en cero para revisarlos.`:'';
@@ -182,7 +206,7 @@
     renderCurves();
     const list = visible().sort(productComparator()), pages = Math.max(1, Math.ceil(list.length / 50)); page = Math.min(page, pages);
     const rows = list.slice((page-1)*50, page*50);
-    $('rows').innerHTML = rows.map(p => `<tr><td><input type="checkbox" data-id="${p.id}" ${checked.has(p.id)?'checked':''} aria-label="Seleccionar ${escape(p.DMODC)} ${escape(p.DCOLORC)}"></td><td>${escape(p.COD_ANIO)}</td><td>${escape(p.DCOD_TEM)}</td><td>${escape(p.DMODC)}</td><td>${escape(p.DCOLORC)}</td><td>${escape(p.DTALLC)}</td><td>${p.PARES}</td><td>${escape(p.STOCK ?? 'Sin dato')}</td><td>${money(p.PRICE_WHOLESALE)}</td><td>${money(p.PRICE_PUBLIC)}${p.PRICE_ISSUE?'<br><small class=error>'+escape(p.PRICE_ISSUE)+'</small>':''}</td><td>${escape(p.COD_ALFA)}</td><td>${escape((assignments.get(p.id)||'Sin asignar')+(curves.some(c=>c.parts.some(part=>part.id===p.id))?' · Curva virtual':''))}</td></tr>`).join('') || '<tr><td colspan="12">Seleccioná año y temporada. Si ya los elegiste, no hay productos para estos filtros.</td></tr>';
+    $('rows').innerHTML = rows.map(p => `<tr><td><input type="checkbox" data-id="${p.id}" ${checked.has(p.id)?'checked':''} aria-label="Seleccionar ${escape(p.DMODC)} ${escape(p.DCOLORC)}"></td><td>${escape(p.COD_ANIO)}</td><td>${escape(p.DCOD_TEM)}</td><td>${escape(p.DMODC)}</td><td>${escape(p.DCOLORC)}</td><td>${escape(p.DTALLC)}</td><td>${p.PARES}</td><td>${stockCell(p)}</td><td>${money(p.PRICE_WHOLESALE)}</td><td>${money(p.PRICE_PUBLIC)}${p.PRICE_ISSUE?'<br><small class=error>'+escape(p.PRICE_ISSUE)+'</small>':''}</td><td>${escape(p.COD_ALFA)}</td><td>${escape((assignments.get(p.id)||'Sin asignar')+(curves.some(c=>c.parts.some(part=>part.id===p.id))?' · Curva virtual':''))}</td></tr>`).join('') || '<tr><td colspan="12">Seleccioná año y temporada. Si ya los elegiste, no hay productos para estos filtros.</td></tr>';
     const scope = $('scope').value;
     const tabs = [['all','Explorar productos'],['assigned',`Ver asignados (${assignments.size})`],
       ...categories.map(c => [c,`${c}: ${[...assignments.values()].filter(v=>v===c).length}`])];
@@ -235,7 +259,7 @@
     if(!manualSort.enabled)return;
     const availableIds=new Set(products.map(p=>p.id));
     const usableCurves=curves.filter(c=>c.parts.every(p=>availableIds.has(p.id)&&assignments.has(p.id)));
-    const expanded=FashionCurves.materialize({items:[...assignments].map(([id,category])=>({id,category})),curves:usableCurves},products);
+    const expanded=FashionCurves.materialize({items:[...assignments].map(([id,category])=>({id,category,showStock:!hiddenStock.has(id)})),curves:usableCurves},products);
     FashionManualSort.sync(manualSort,expanded.items,expanded.products);
     const byId=new Map(expanded.products.map(p=>[p.id,p]));
     const oldTab=$('manualSortTab').value;setOptions('manualSortTab',categories.map(c=>[c,c]),[oldTab]);
@@ -269,6 +293,8 @@
   function payload() { return { manualSort, tabs:[...categories], name:$('name').value, filters:{warehouses:selected('warehouses'),years:selected('years'),seasons:selected('seasons')}, curveTemplates, curves, items:[...assignments].map(([id,category])=>({id,category})), columns:columnOrder.filter(key=>visibleColumns.has(key)), columnOrder:[...columnOrder], excludedColumns:[...excludedColumns], protectExcel:$('protectExcel').checked, version:current?.version, sort:currentSort() }; }
   function gridOptions() { setOptions('saved', [['','Nueva grilla'],...grids.map(g=>[String(g.id),g.name])], [String(current?.id || '')]); }
   function openGrid(grid) {
+    hiddenStock.clear();
+    for(const item of grid?.items||[])if(item.showStock===false)hiddenStock.add(item.id);
     categories=FashionTabs.normalize(grid?.tabs);renderTabs();
     resetViewFilters();
     current = grid; $('curveModelFilter').value='';batchSelected.clear();batchSnapshot=null;$('batchConfirmation').hidden=true;$('tableSearch').value=''; curveTemplates=structuredClone(grid?.curveTemplates || []);batchModels.setValues([]);batchColors.setValues([]);curves=structuredClone(grid?.curves || []); curveDraft=[];$('curveDraft').hidden=true; assignments.clear(); checked.clear();
@@ -314,7 +340,7 @@
     if(event.target.value==='excluded' && FashionColumns.required.includes(key)) {renderColumns();return;}
     if(event.target.value==='excluded')excludedColumns.add(key);else excludedColumns.delete(key);
     if(event.target.value==='visible' || key==='order')visibleColumns.add(key);else visibleColumns.delete(key);
-    dirty=true;renderColumns();
+    dirty=true;renderColumns();renderStockControls();
   };
   $('fashionColumns').onclick = event => {
     const button=event.target.closest('button[data-move]');
@@ -322,12 +348,15 @@
     const i=columnOrder.indexOf(button.dataset.key),target=i+Number(button.dataset.move);
     if(i<0||target<0||target>=columnOrder.length)return;
     [columnOrder[i],columnOrder[target]]=[columnOrder[target],columnOrder[i]];
-    dirty=true;renderColumns();
+    dirty=true;renderColumns();renderStockControls();
     $('fashionColumns').querySelector(`[data-key="${button.dataset.key}"][data-move="${button.dataset.move}"]`)?.focus();
   };
   $('protectExcel').onchange=()=>{dirty=true;};
   $('resetColumns').onclick=()=>{restoreColumns();dirty=true;};
-  $('rows').onchange = e => { if(e.target.dataset.id) { if(e.target.checked) checked.add(e.target.dataset.id); else checked.delete(e.target.dataset.id); render(); } };
+  $('rows').onchange = e => {
+    if(e.target.dataset.stockId)return changeStock([e.target.dataset.stockId],e.target.checked);
+    if(e.target.dataset.id) { if(e.target.checked) checked.add(e.target.dataset.id); else checked.delete(e.target.dataset.id); render(); }
+  };
   $('selectFiltered').onclick = () => { if(busy)return; for(const product of visible()) checked.add(product.id); render(); };
   $('tableSearch').oninput=()=>{checked.clear();page=1;render();};
   $('clearTableSearch').onclick=()=>{$('tableSearch').value='';checked.clear();page=1;render();$('tableSearch').focus();};

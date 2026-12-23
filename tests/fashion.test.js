@@ -35,6 +35,23 @@ test('Moda conserva el código, suma depósitos y exporta el stock seleccionado'
   assert.equal(sheet.getCell('R3').value,9);
   assert.equal(priced[0].STOCK,13);
 });
+test('Moda guarda la visibilidad por producto y omite la cantidad oculta del Excel',async()=>{
+  const products=parseMaster(dbf([125,0,45].map((STOCK,i)=>({...source,CODIGO:String(i+1),COD_ALFA:'ABC'+i,STOCK}))));
+  const selection={name:'Stock parcial',protectExcel:false,filters:{years:[],seasons:[]},
+    items:products.map((p,i)=>({id:p.id,category:'DAMA',showStock:i!==0}))};
+  const saved=JSON.parse(JSON.stringify(validateSelection(selection,products)));
+  assert.equal(saved.items[0].showStock,false);
+  const priced=require('../src/services/fashion-prices').applyFashionPrices(products,{PUBLIC_PRICE_FACTOR:1.85},[]);
+  const book=await buildFashionWorkbook({},saved,priced);
+  const loaded=new (require('exceljs').Workbook)();
+  await loaded.xlsx.load(await book.xlsx.writeBuffer());
+  const sheet=loaded.getWorksheet('DAMA');
+  const values=new Map([3,4,5].map(row=>[sheet.getCell('Q'+row).value,sheet.getCell('R'+row).value]));
+  assert.equal(values.get('ABC0'),null);
+  assert.equal(values.get('ABC1'),0);
+  assert.equal(values.get('ABC2'),45);
+  assert.equal(priced[0].STOCK,125);
+});
 test('DBI conserva códigos y precios cero; valida archivos y duplicados',()=>{
   const data=dbf([source]);const [p]=parseMaster(data);
   assert.equal(p.CODIGO,'001');assert.equal(p.COD_ANIO,'27');assert.equal(p.PRECIO,0);

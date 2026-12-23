@@ -112,7 +112,8 @@ function validateSelection(body, products) {
     const category = !body.tabs && item.category === 'SUELTOS Y ACCESORIOS' ? 'SUELTOS' : item.category;
     if (seen.has(item.id) || !tabs.includes(category)) throw invalid('Categoría inválida o producto repetido');
     seen.add(item.id);
-    return { id: item.id, category };
+    if(item.showStock!==undefined && typeof item.showStock!=='boolean')throw invalid('Visibilidad de stock inválida');
+    return { id: item.id, category, ...(item.showStock===false?{showStock:false}:{}) };
   });
   if(body.protectExcel !== undefined && typeof body.protectExcel !== 'boolean') throw invalid('La opción de protección del Excel debe ser verdadera o falsa');
   const columns = require('../../public/js/fashion-columns').normalize(body.columns);
