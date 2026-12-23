@@ -1,6 +1,26 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {applyFashionPrices}=require('../src/services/fashion-prices');
+const {indexPrices,forMaster}=require('../src/services/fashion-prodbase');
+test('PRODBASE de Moda toma el campo 11 por par y no hereda el DBI ante errores',async()=>{
+  const row='27|S|CAT027|S|AN|ATOMIK|REMERA|N|123|0|89900.0000|INDUMENTARIA|TALLERES|BLANCO-MARINO';
+  const product={COD_ANIO:'27',TALLC:'S',MODC:'CAT027',DCOD_TEM:'AN',DMARCA:'Atomik',
+    RUBRO:'INDUMENTARIA',LICENCIAS:'TALLERES',DCOLORC:'BLANCO-MARINO',PRECIO:123,PARES:1,NIVEL:900};
+  const company={CODIGO:'0',PUBLIC_PRICE_FACTOR:1.85};
+  const price=(fields={},data=row)=>applyFashionPrices([{...product,...fields}],company,
+    [{MARCA:'ATOMIK',NIVEL:950,FACTOR:2}],indexPrices(data))[0];
+  assert.equal(price().PRICE_PUBLIC,89900);
+  assert.equal(price().PRICE_WHOLESALE,48594.59);
+  assert.equal(price({NIVEL:950,PARES:12}).PRICE_WHOLESALE,44950);
+  assert.equal(price({},row+'\n'+row).PRICE_PUBLIC,89900);
+  for(const p of [price({TALLC:'M'}),price({DCLASIFIC:'SEGUNDA'}),price({DCOLORC:'NEGRO'}),
+    price({},row+'\n'+row.replace('89900','79900')),price({},row.replace('89900','0'))]){
+    assert.equal(p.PRICE_PUBLIC,0);
+    assert.equal(p.PRICE_WHOLESALE,0);
+    assert.ok(p.PRICE_ISSUE);
+  }
+  assert.equal(await forMaster({}, {CODIGO:'70000'}),null);
+});
 test('precios de moda usan combinación, marca y empresa; respetan nivel, lista y ceros',()=>{
   const product={DMARCA:'ATOMIK',LICENCIAS:'SAN LORENZO',RUBRO:'INDUMENTARIA',NIVEL:950,PARES:1,PRECIO:100};
   const company={PUBLIC_PRICE_FACTOR:1.85};

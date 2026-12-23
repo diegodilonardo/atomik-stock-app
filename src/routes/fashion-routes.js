@@ -5,9 +5,12 @@ const { requireRole } = require('../middleware/auth');
 const { loadMaster:readMaster, validateSelection, invalid } = require('../services/fashion-master');
 const { buildFashionWorkbook } = require('../services/fashion-excel');
 const { priceFashionProducts } = require('../services/fashion-prices');
-async function loadMaster(refresh,company){
+async function loadMaster(refresh,company,priced=false){
   const master=await readMaster(refresh,company);
-  return {...master,products:visibleProducts(master.products,company)};
+  const products=visibleProducts(master.products,company);
+  if(!priced)return {...master,products};
+  const index=await require('../services/fashion-prodbase').forMaster(master,company);
+  return {...master,products:await priceFashionProducts(products,company,index)};
 }
 const router = express.Router();
 router.use((req, res, next) => {
@@ -20,10 +23,10 @@ function gridId(value) {
   return Number(value);
 }
 router.get('/master', async (req, res, next) => {
-  try { const master = await loadMaster(false, req.company); res.json({ ...master, products:await priceFashionProducts(master.products,req.company) }); } catch (error) { next(error); }
+  try { res.json(await loadMaster(false,req.company,true)); } catch (error) { next(error); }
 });
 router.post('/refresh', requireRole('ADMIN'), async (req, res, next) => {
-  try { const master = await loadMaster('manual', req.company); res.json({ ...master, products:await priceFashionProducts(master.products,req.company) }); } catch (error) { next(error); }
+  try { res.json(await loadMaster('manual',req.company,true)); } catch (error) { next(error); }
 });
 router.get('/grids', async (req, res, next) => {
   try {
@@ -65,9 +68,9 @@ for (const method of ['post', 'put']) router[method](method === 'post' ? '/grids
 });
 router.post('/export', async (req, res, next) => {
   try {
-    const { products } = await loadMaster(false, req.company);
+    const { products } = await loadMaster(false, req.company,true);
     const selection = validateSelection(req.body, products);
-    const workbook = await buildFashionWorkbook(req.company, selection, await priceFashionProducts(products,req.company));
+    const workbook = await buildFashionWorkbook(req.company, selection, products);
     const buffer = await workbook.xlsx.writeBuffer();
     const selectedIds = new Set(selection.items.map(item => item.id));
     const rubros = [...new Set(products.filter(product => selectedIds.has(product.id))

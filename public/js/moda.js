@@ -157,13 +157,16 @@
       (scope === 'all' || (scope === 'assigned' ? assignments.has(p.id) : scope === 'unassigned' ? !assignments.has(p.id) : assignments.get(p.id) === scope)));
   }
   function render() {
+    const missing=products.filter(p=>p.PRICE_ISSUE&&assignments.has(p.id)).length;
+    $('priceWarning').hidden=!missing;
+    $('priceWarning').textContent=missing?`PRODBASE · ${missing} productos asignados sin precio válido. Se exportarán a $0. Usá el filtro de precios en cero para revisarlos.`:'';
     invalidateBatch();
     renderViewFilters();
     renderManualSort();
     renderCurves();
     const list = visible().sort(productComparator()), pages = Math.max(1, Math.ceil(list.length / 50)); page = Math.min(page, pages);
     const rows = list.slice((page-1)*50, page*50);
-    $('rows').innerHTML = rows.map(p => `<tr><td><input type="checkbox" data-id="${p.id}" ${checked.has(p.id)?'checked':''} aria-label="Seleccionar ${escape(p.DMODC)} ${escape(p.DCOLORC)}"></td><td>${escape(p.COD_ANIO)}</td><td>${escape(p.DCOD_TEM)}</td><td>${escape(p.DMODC)}</td><td>${escape(p.DCOLORC)}</td><td>${escape(p.DTALLC)}</td><td>${p.PARES}</td><td>${escape(p.STOCK ?? 'Sin dato')}</td><td>${money(p.PRICE_WHOLESALE)}</td><td>${money(p.PRICE_PUBLIC)}</td><td>${escape(p.COD_ALFA)}</td><td>${escape((assignments.get(p.id)||'Sin asignar')+(curves.some(c=>c.parts.some(part=>part.id===p.id))?' · Curva virtual':''))}</td></tr>`).join('') || '<tr><td colspan="12">Seleccioná año y temporada. Si ya los elegiste, no hay productos para estos filtros.</td></tr>';
+    $('rows').innerHTML = rows.map(p => `<tr><td><input type="checkbox" data-id="${p.id}" ${checked.has(p.id)?'checked':''} aria-label="Seleccionar ${escape(p.DMODC)} ${escape(p.DCOLORC)}"></td><td>${escape(p.COD_ANIO)}</td><td>${escape(p.DCOD_TEM)}</td><td>${escape(p.DMODC)}</td><td>${escape(p.DCOLORC)}</td><td>${escape(p.DTALLC)}</td><td>${p.PARES}</td><td>${escape(p.STOCK ?? 'Sin dato')}</td><td>${money(p.PRICE_WHOLESALE)}</td><td>${money(p.PRICE_PUBLIC)}${p.PRICE_ISSUE?'<br><small class=error>'+escape(p.PRICE_ISSUE)+'</small>':''}</td><td>${escape(p.COD_ALFA)}</td><td>${escape((assignments.get(p.id)||'Sin asignar')+(curves.some(c=>c.parts.some(part=>part.id===p.id))?' · Curva virtual':''))}</td></tr>`).join('') || '<tr><td colspan="12">Seleccioná año y temporada. Si ya los elegiste, no hay productos para estos filtros.</td></tr>';
     const scope = $('scope').value;
     const tabs = [['all','Explorar productos'],['assigned',`Ver asignados (${assignments.size})`],
       ...categories.map(c => [c,`${c}: ${[...assignments.values()].filter(v=>v===c).length}`])];
@@ -492,6 +495,8 @@
     status(`Maestro actualizado desde FTP. Productos con cambios de precio en el maestro: ${changed}. Las asignaciones se conservaron.`);
   });
   $('export').onclick=()=>run(async()=>{
+    const missing=products.filter(p=>p.PRICE_ISSUE&&assignments.has(p.id)).length;
+    if(missing&&!confirm(`Hay ${missing} productos asignados sin precio válido en PRODBASE. ¿Querés exportarlos con precio cero?`))return;
     window.scrollTo({top:0,behavior:'smooth'});status('Preparando Excel e imágenes… Mantené esta página abierta.');
     const started=performance.now();
     const elapsed=()=>{const seconds=Math.floor((performance.now()-started)/1000);return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');};
