@@ -2,6 +2,26 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {applyFashionPrices}=require('../src/services/fashion-prices');
 const {indexPrices,forMaster}=require('../src/services/fashion-prodbase');
+test('sueltos de primera usan el precio por par de módulos relacionados sin reemplazar el directo',()=>{
+  const {addModulePrices}=require('../src/services/fashion-prodbase');
+  const line='27|1D|I00231|CURVA|VE|ATOMIK|ANORAK|N|0|0|109900|INDUMENTARIA|SIN LICENCIA|AZUL';
+  const p={COD_ALFA:'S1',TALLC:'L',COD_ANIO:'27',MODC:'I00231',DCOD_TEM:'VE',DMARCA:'ATOMIK',RUBRO:'INDUMENTARIA',DCOLORC:'AZUL',NIVEL:900,DCLASIFIC:'PRIMERA',PARES:1};
+  const parent={...p,COD_ALFA:'M1',TALLC:'1D',NIVEL:950,DCLASIFIC:'MOD.HOM',PARES:9};
+  function price(extra='',changes={},rel='M1|S1|3.0000'){
+    const single={...p,...changes};
+    const index=addModulePrices(indexPrices(line+'\n'+extra),[parent,{...parent,COD_ALFA:'M2',TALLC:'2D'},single],rel);
+    return applyFashionPrices([single],{PUBLIC_PRICE_FACTOR:2},[{MARCA:'ATOMIK',NIVEL:900,FACTOR:1.85}],index)[0];
+  }
+  assert.equal(price().PRICE_PUBLIC,109900);
+  assert.equal(price().PRICE_WHOLESALE,59405.41);
+  assert.equal(price('',{},'').PRICE_PUBLIC,0);
+  assert.equal(price('',{DCOLORC:'BEIGE'}).PRICE_PUBLIC,0);
+  assert.equal(price('',{DCLASIFIC:'SEGUNDA'}).PRICE_PUBLIC,0);
+  const direct=line.replace('1D','L');
+  assert.equal(price(direct.replace('109900','89000')).PRICE_PUBLIC,89000);
+  assert.equal(price(direct.replace('109900','0')).PRICE_PUBLIC,0);
+  assert.equal(price(line.replace('1D','2D').replace('109900','99000'),{},'M1|S1|3\nM2|S1|1').PRICE_PUBLIC,0);
+});
 test('PRODBASE de Moda toma el campo 11 por par y no hereda el DBI ante errores',async()=>{
   const row='27|S|CAT027|S|AN|ATOMIK|REMERA|N|123|0|89900.0000|INDUMENTARIA|TALLERES|BLANCO-MARINO';
   const product={COD_ANIO:'27',TALLC:'S',MODC:'CAT027',DCOD_TEM:'AN',DMARCA:'Atomik',

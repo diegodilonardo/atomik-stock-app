@@ -20,31 +20,64 @@ function indexPrices(text){
   return index;
 }
 
+const productKey=(p,talle=p.TALLC)=>key([p.COD_ANIO,talle,p.MODC,p.DCOD_TEM,p.DMARCA,p.RUBRO,license(p.LICENCIAS),p.DCOLORC]);
+function addModulePrices(index,products,relations){
+  const parents=new Map(),children=new Map();
+  for(const p of products){
+    if(norm(p.DCLASIFIC)==='SEGUNDA'||!p.COD_ALFA)continue;
+    const id=productKey(p);
+    if(Number(p.NIVEL)===950 && index.has(id))parents.set(norm(p.COD_ALFA),p);
+    if(Number(p.NIVEL)===900 && norm(p.DCLASIFIC)==='PRIMERA' && !index.has(id))children.set(norm(p.COD_ALFA),p);
+  }
+  const linked=new Map();
+  for(const [line] of relations.matchAll(/[^\r\n]+/g)){
+    const [parent,child,quantity,extra]=line.split('|');
+    const module=parents.get(norm(parent)),single=children.get(norm(child));
+    if(!module||!single||extra!==undefined||!Number.isSafeInteger(Number(quantity))||Number(quantity)<=0)continue;
+    if(productKey(module,'')!==productKey(single,''))continue;
+    // El campo 11 ya es unitario. La cantidad de la relación no afecta el precio.
+    const id=norm(child),price=index.get(productKey(module));
+    linked.set(id,linked.has(id)&&linked.get(id)!==price?null:price);
+  }
+  index.linked=linked;
+  return index;
+}
 function lookup(index,p){
   if(norm(p.DCLASIFIC)==='SEGUNDA')return {issue:'PRODBASE no distingue segunda calidad'};
-  const id=key([p.COD_ANIO,p.TALLC,p.MODC,p.DCOD_TEM,p.DMARCA,p.RUBRO,license(p.LICENCIAS),p.DCOLORC]);
-  const price=index.get(id);
+  const id=productKey(p);
+  const price=index.has(id)?index.get(id):index.linked?.get(norm(p.COD_ALFA));
+  if(price===undefined&&index.relationUnavailable&&Number(p.NIVEL)===900)return {issue:'Sin precio directo. No se pudo leer TBL_RELACION.TXT'};
   if(price===null)return {issue:'Precios distintos en PRODBASE'};
   if(!price)return {issue:price===0?'Precio cero o inválido en PRODBASE':'Sin coincidencia en PRODBASE'};
   return {price};
 }
 
-async function download(company){
+async function download(company,products){
   const source=fashionSource(company);
   const client=new Client(30000);
   try{
     const {host,port,user,password,secure}=source;
     await client.access({host,port,user,password,secure});
-    const chunks=[];
-    let size=0;
-    await client.downloadTo(new Writable({write(chunk,encoding,done){
-      size+=chunk.length;
-      if(size>80*1024*1024)return done(new Error('Archivo demasiado grande'));
-      chunks.push(chunk);done();
-    }}),path);
-    const index=indexPrices(new TextDecoder('windows-1252').decode(Buffer.concat(chunks)));
+    async function read(file){
+      const chunks=[];
+      let size=0;
+      await client.downloadTo(new Writable({write(chunk,encoding,done){
+        size+=chunk.length;
+        if(size>80*1024*1024)return done(new Error('Archivo demasiado grande'));
+        chunks.push(chunk);done();
+      }}),file);
+      return new TextDecoder('windows-1252').decode(Buffer.concat(chunks));
+    }
+    const index=indexPrices(await read(path));
     if(!index.size)throw new Error('Archivo vacío');
-    return index;
+    try{
+      const relations=await read('/productos/maestros_vicbor/TBL_RELACION.TXT');
+      if(!relations.trim())throw new Error('Relaciones vacías');
+      return addModulePrices(index,products,relations);
+    }catch{
+      index.relationUnavailable=true;
+      return index;
+    }
   }catch{
     throw Object.assign(new Error('No se pudo leer PRODBASE de ATOMIK. Revisá el archivo FTP y volvé a actualizar el maestro.'),{status:502});
   }finally{client.close();}
@@ -54,10 +87,10 @@ async function download(company){
 const snapshots=new WeakMap();
 async function forMaster(master,company){
   if(norm(company.CODIGO)!=='0')return null;
-  if(!snapshots.has(master))snapshots.set(master,download(company).catch(error=>{
+  if(!snapshots.has(master))snapshots.set(master,download(company,master.products).catch(error=>{
     snapshots.delete(master);
     throw error;
   }));
   return snapshots.get(master);
 }
-module.exports={indexPrices,lookup,forMaster};
+module.exports={indexPrices,lookup,forMaster,addModulePrices};
