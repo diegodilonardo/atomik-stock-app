@@ -5,6 +5,11 @@ const { loadImageIndex, embedProductImages } = require('./product-images');
 
 async function buildFashionWorkbook(company, selection, products) {
   const valid = validateSelection(selection, products);
+  const names=valid.filters.warehouses;
+  if(names.length){
+    const {stock}=require('../../public/js/fashion-warehouses');
+    products=products.map(p=>({...p,STOCK:stock(p,names)}));
+  }
   if(!valid.items.length)throw Object.assign(new Error('Asigná productos antes de exportar la grilla.'),{status:400});
 
   const expanded=require('../../public/js/fashion-curves').materialize(valid,products);

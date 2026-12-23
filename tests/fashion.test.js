@@ -5,6 +5,7 @@ const { buildFashionWorkbook } = require('../src/services/fashion-excel');
 
 function dbf(rows) {
   const fields = [['CODIGO',8],['COD_ALFA',15],['COD_AÑO',2],['COD_TEM',1],['DMODC',20],['DCOLORC',20],['PRECIO',15],['PARES',2],['STOCK',12]];
+  if(rows.some(r=>Object.hasOwn(r,'NOMBRE'))) fields.push(['NOMBRE',40]);
   const header = 33 + fields.length * 32, size = 1 + fields.reduce((s,f)=>s+f[1],0);
   const buffer = Buffer.alloc(header + size * rows.length,32);
   buffer[0]=3;buffer.writeUInt32LE(rows.length,4);buffer.writeUInt16LE(header,8);buffer.writeUInt16LE(size,10);
@@ -14,6 +15,26 @@ function dbf(rows) {
   return buffer;
 }
 const source={CODIGO:'001',COD_ALFA:'27ABC', 'COD_AÑO':'27',COD_TEM:'2',DMODC:'Modelo',DCOLORC:'Negro',PRECIO:'0.0000',PARES:'12'};
+test('Moda conserva el código, suma depósitos y exporta el stock seleccionado',async()=>{
+  const {matches,stock}=require('../public/js/fashion-warehouses');
+  const old=parseMaster(dbf([{...source,STOCK:7}]))[0];
+  assert.equal(old.STOCK,7);
+  const products=parseMaster(dbf([{...source,NOMBRE:' Norte ',STOCK:4},{...source,NOMBRE:'Sur',STOCK:9},
+    {...source,CODIGO:'002',COD_ALFA:'27DEF',NOMBRE:'  ',STOCK:99}]));
+  assert.equal(products.length,2);
+  assert.equal(products[0].id,old.id);
+  assert.equal(products[0].STOCK,13);
+  assert.equal(products[1].STOCK,0);
+  assert.ok(matches(products[1],['']));
+  assert.equal(matches(products[1],['SUR']),false);
+  assert.equal(stock(products[0],['NORTE','SUR']),13);
+  const grid=validateSelection({name:'Sur',protectExcel:false,filters:{years:[],seasons:[],warehouses:['SUR']},
+    items:[{id:old.id,category:'DAMA'}]},products);
+  const priced=require('../src/services/fashion-prices').applyFashionPrices(products,{PUBLIC_PRICE_FACTOR:1.85},[]);
+  const sheet=(await buildFashionWorkbook({},grid,priced)).getWorksheet('DAMA');
+  assert.equal(sheet.getCell('R3').value,9);
+  assert.equal(priced[0].STOCK,13);
+});
 test('DBI conserva códigos y precios cero; valida archivos y duplicados',()=>{
   const data=dbf([source]);const [p]=parseMaster(data);
   assert.equal(p.CODIGO,'001');assert.equal(p.COD_ANIO,'27');assert.equal(p.PRECIO,0);

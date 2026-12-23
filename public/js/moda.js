@@ -57,6 +57,7 @@
     ['levels','Nivel / tipo de módulo','Todos los niveles'],
     ['classifications','Clasificación (detalle)','Todas las clasificaciones'],
     ['sexes','Sexo','Todos los sexos'],['colors','Color','Todos los colores'],
+    ['warehouses','Depósito','Todos los depósitos'],
     ['disciplines','Disciplina','Todas las disciplinas']
   ].map(([id,label,all])=>[id,new MultiSelect($(id),label,all)]));
   const selected = id => pickers[id] ? pickers[id].values : [...$(id).selectedOptions].map(o => o.value);
@@ -104,6 +105,20 @@
     setOptions('seasons', options, filters.seasons.filter(code=>seasonMap.has(code)));
     extraOptions();
   }
+  function setWarehouses(names) {
+    const available=new Set(products.flatMap(p=>p.warehouses?.map(w=>w.name)??[]));
+    const hidden=!available.size&&!names.length;
+    $('warehouseField').hidden=hidden;
+    $('warehouseHelp').hidden=hidden;
+    const choices=[...new Set([...available,...names])].sort((a,b)=>a.localeCompare(b,'es'));
+    setOptions('warehouses',choices.map(name=>[name,(name||'Sin depósito (sin stock)')+(available.has(name)?'':' (ausente)')]),names);
+    for(const p of products)if(p.warehouses)p.STOCK=FashionWarehouses.stock(p,names);
+  }
+  $('warehouses').onchange=()=>{
+    const names=selected('warehouses');
+    for(const p of products)if(p.warehouses)p.STOCK=FashionWarehouses.stock(p,names);
+    checked.clear();page=1;dirty=true;render();
+  };
   function extraOptions() {
     const years = selected('years'), seasons = selected('seasons');
     const available = products.filter(p => years.includes(p.COD_ANIO) && seasons.includes(p.COD_TEM));
@@ -141,7 +156,8 @@
 
   function visible() {
     const years = selected('years'), seasons = selected('seasons'), scope = $('scope').value;
-    const stockMatches = p => !$('positiveStock').checked || (p.STOCK !== null && p.STOCK !== undefined && Number.isFinite(Number(p.STOCK)) && Number(p.STOCK)>0);
+    const names=selected('warehouses');
+    const stockMatches = p => FashionWarehouses.matches(p,names) && (!$('positiveStock').checked || (p.STOCK !== null && p.STOCK !== undefined && Number.isFinite(Number(p.STOCK)) && Number(p.STOCK)>0));
     const normalizeSearch=value=>String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es');
     const tableWords=normalizeSearch($('tableSearch').value).split(/\s+/).filter(Boolean);
     const tableMatches=p=>matchesViewFilters(p) && tableWords.every(word=>normalizeSearch([p.DMODC,p.DCOLORC,p.DTALLC,p.TALLC,p.CODIGO,p.COD_ALFA].join(' ')).includes(word));
@@ -250,7 +266,7 @@
   for(const id of ['manualSortTab','manualModel','manualColor'])$(id).onchange=renderManualSort;
   $('resetManualSort').onclick=()=>{if(busy||!confirm('¿Restablecer el orden de todas las solapas a Modelo → Color → Curva?'))return;manualSort={enabled:false,orders:[]};$('manualSortEnabled').checked=false;$('customSort').checked=false;dirty=true;page=1;renderSort();render();};
 
-  function payload() { return { manualSort, tabs:[...categories], name:$('name').value, filters:{years:selected('years'),seasons:selected('seasons')}, curveTemplates, curves, items:[...assignments].map(([id,category])=>({id,category})), columns:columnOrder.filter(key=>visibleColumns.has(key)), columnOrder:[...columnOrder], excludedColumns:[...excludedColumns], protectExcel:$('protectExcel').checked, version:current?.version, sort:currentSort() }; }
+  function payload() { return { manualSort, tabs:[...categories], name:$('name').value, filters:{warehouses:selected('warehouses'),years:selected('years'),seasons:selected('seasons')}, curveTemplates, curves, items:[...assignments].map(([id,category])=>({id,category})), columns:columnOrder.filter(key=>visibleColumns.has(key)), columnOrder:[...columnOrder], excludedColumns:[...excludedColumns], protectExcel:$('protectExcel').checked, version:current?.version, sort:currentSort() }; }
   function gridOptions() { setOptions('saved', [['','Nueva grilla'],...grids.map(g=>[String(g.id),g.name])], [String(current?.id || '')]); }
   function openGrid(grid) {
     categories=FashionTabs.normalize(grid?.tabs);renderTabs();
@@ -265,6 +281,7 @@
     renderSort();
     $('scope').value = grid ? 'assigned' : 'all';
     clearExtraFilters();
+    setWarehouses(grid?.filters?.warehouses || []);
     for (const item of grid?.items || []) assignments.set(item.id,!grid?.tabs && item.category === 'SUELTOS Y ACCESORIOS' ? 'SUELTOS' : item.category);
     $('name').value = grid?.name || ''; masterOptions(grid?.filters || {years:[],seasons:[]}); page=1; dirty=false; render();
     const missing = [...assignments.keys()].filter(id=>!products.some(p=>p.id===id));
@@ -283,7 +300,7 @@
   ['years','seasons'].forEach(id => $(id).onchange = () => { checked.clear();page=1;dirty=true;masterOptions();render(); status('Los productos ya asignados se conservan. Podés combinar distintos años y temporadas en la misma grilla.'); });
   Object.keys(extraFilters).forEach(id => $(id).onchange = () => { checked.clear();page=1;render(); });
   $('positiveStock').onchange = () => {checked.clear();page=1;render();};
-  $('clearExtraFilters').onclick = () => { clearExtraFilters();checked.clear();page=1;extraOptions();render(); };
+  $('clearExtraFilters').onclick = () => { clearExtraFilters();if(selected('warehouses').length){setWarehouses([]);dirty=true;}checked.clear();page=1;extraOptions();render(); };
   ['search','scope'].forEach(id => $(id).addEventListener(id==='search'?'input':'change',()=>{checked.clear();page=1;render();}));
   $('counts').onclick = event => {
     const button = event.target.closest('button[data-scope]');
@@ -488,7 +505,7 @@
       const old=previous.get(p.id);
       if(old && (old.PRICE_WHOLESALE!==p.PRICE_WHOLESALE || old.PRICE_PUBLIC!==p.PRICE_PUBLIC)) changed++;
     }
-    products=data.products;
+    products=data.products;setWarehouses(selected('warehouses'));
     masterOptions();
     const ids=new Set(products.map(p=>p.id));
     missingButton.hidden=![...assignments.keys()].some(id=>!ids.has(id));
@@ -530,7 +547,7 @@
     $('fashionCompany').textContent = user.companyName + ' · COLECCIONES';
     document.title = 'Grillas de moda · ' + user.companyName;
     admin=user.role==='ADMIN';document.querySelectorAll('.editor').forEach(el=>el.hidden=!admin);
-    const data=await (await request('fashion/master')).json();products=data.products;
+    const data=await (await request('fashion/master')).json();products=data.products;setWarehouses(selected('warehouses'));
     grids=(await (await request('fashion/grids')).json()).data;
     renderTabs();masterOptions();gridOptions();$('workspace').hidden=false;
     status(`Maestro disponible: ${products.length} productos. Elegí año y temporada para comenzar.`);
@@ -544,7 +561,7 @@
       const version=refreshVersion;
       const data=await(await request('fashion/master',{cache:'no-store'})).json();
       if(busy || version!==refreshVersion)return;
-      products=data.products;
+      products=data.products;setWarehouses(selected('warehouses'));
       masterOptions();
       missingButton.hidden=![...assignments.keys()].some(id=>!products.some(p=>p.id===id));
       render();

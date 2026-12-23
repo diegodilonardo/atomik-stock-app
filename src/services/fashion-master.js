@@ -24,7 +24,7 @@ function parseMaster(buffer) {
   for (const name of ['CODIGO', 'COD_ALFA', 'COD_ANO', 'COD_TEM', 'DMODC', 'DCOLORC', 'PRECIO']) {
     if (!fields.some(field => field.name === name)) throw invalid(`Falta ${name} en el maestro`);
   }
-  const products = [], seen = new Set();
+  const products = [], seen = new Map();
   for (let i = 0; i < count; i++) {
     const start = header + i * size;
     if (buffer[start] === 42) continue;
@@ -32,12 +32,22 @@ function parseMaster(buffer) {
     if (!row.CODIGO || !row.COD_ALFA) throw invalid(`Registro ${i + 1}: faltan códigos`);
     const price = Number(row.PRECIO);
     if (!row.PRECIO || !Number.isFinite(price) || price < 0) throw invalid(`Registro ${i + 1}: precio inválido`);
-    const stock = row.STOCK === undefined || row.STOCK === '' ? null : Number(row.STOCK);
+    const stock = row.NOMBRE === '' ? 0 : row.STOCK === undefined || row.STOCK === '' ? null : Number(row.STOCK);
     if (stock !== null && !Number.isFinite(stock)) throw invalid(`Registro ${i + 1}: stock inválido`);
     const id = crypto.createHash('sha256').update(JSON.stringify([row.CODIGO, row.COD_ALFA])).digest('hex');
-    if (seen.has(id)) throw invalid(`Producto duplicado en el maestro: ${row.COD_ALFA}`);
-    seen.add(id);
-    products.push({ ...row, COD_ANIO: row.COD_ANO, PRECIO: price, STOCK: stock, PARES: Number(row.PARES || 0), id });
+    const previous=seen.get(id);
+    const name=row.NOMBRE?.toUpperCase();
+    if (previous) {
+      if (name===undefined || previous.warehouses.some(entry=>entry.name===name))
+        throw invalid(`Producto duplicado en el maestro: ${row.COD_ALFA}`);
+      previous.warehouses.push({name,stock});
+      previous.STOCK=(previous.STOCK??0)+(stock??0);
+      continue;
+    }
+    const product={ ...row, COD_ANIO: row.COD_ANO, PRECIO: price, STOCK: stock, PARES: Number(row.PARES || 0), id };
+    if(name!==undefined) product.warehouses=[{name,stock}];
+    seen.set(id,product);
+    products.push(product);
   }
   return products;
 }
@@ -89,6 +99,9 @@ function validateSelection(body, products) {
   const filters = body.filters;
   if (!filters || !Array.isArray(filters.years) || !Array.isArray(filters.seasons) ||
       [...filters.years, ...filters.seasons].some(value => typeof value !== 'string' || value.length > 20)) throw invalid('Filtros de año y temporada inválidos');
+  const warehouses=filters.warehouses??[];
+  if(!Array.isArray(warehouses)||warehouses.some(v=>typeof v!=='string'||v.length>255))throw invalid('Depósitos inválidos');
+  if(warehouses.length && !products.some(p=>p.warehouses))throw invalid('El maestro no contiene depósitos. Revisá el campo NOMBRE.');
   const tabs=require('../../public/js/fashion-tabs').normalize(body.tabs);
   const curveTemplates=require('../../public/js/fashion-curves').validateTemplates(body.curveTemplates);
   if (!Array.isArray(body.items) || body.items.length > 10000) throw invalid('Seleccione productos y asígneles una categoría');
@@ -103,7 +116,7 @@ function validateSelection(body, products) {
   });
   if(body.protectExcel !== undefined && typeof body.protectExcel !== 'boolean') throw invalid('La opción de protección del Excel debe ser verdadera o falsa');
   const columns = require('../../public/js/fashion-columns').normalize(body.columns);
-  return { manualSort: require('../../public/js/fashion-manual-sort').normalize(body.manualSort), tabs, name: body.name.trim(), filters: { years: [...new Set(filters.years)], seasons: [...new Set(filters.seasons)] }, items, curveTemplates, curves: require('../../public/js/fashion-curves').validate(body.curves,products,items), columns, protectExcel: body.protectExcel !== false, columnOrder: require('../../public/js/fashion-columns').normalizeOrder(body.columnOrder, columns), excludedColumns: require('../../public/js/fashion-columns').normalizeExcluded(body.excludedColumns, columns), sort: require('../../public/js/fashion-sort').normalize(body.sort) };
+  return { manualSort: require('../../public/js/fashion-manual-sort').normalize(body.manualSort), tabs, name: body.name.trim(), filters: { warehouses:[...new Set(warehouses)], years: [...new Set(filters.years)], seasons: [...new Set(filters.seasons)] }, items, curveTemplates, curves: require('../../public/js/fashion-curves').validate(body.curves,products,items), columns, protectExcel: body.protectExcel !== false, columnOrder: require('../../public/js/fashion-columns').normalizeOrder(body.columnOrder, columns), excludedColumns: require('../../public/js/fashion-columns').normalizeExcluded(body.excludedColumns, columns), sort: require('../../public/js/fashion-sort').normalize(body.sort) };
 }
 
 module.exports = { CATEGORIES, parseMaster, loadMaster, validateSelection, invalid };
